@@ -1034,6 +1034,9 @@
                 _authPassword = string.Empty;
                 _authConfirmPassword = string.Empty;
                 _awaitingEmailOtp = false;
+                await PersonalSync.SyncNowAsync();
+                await ReloadAsync();
+                await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
                 _status = result.Message;
             }
         }
@@ -1063,6 +1066,9 @@
                 _authOtpCode = string.Empty;
                 _authPassword = string.Empty;
                 _authConfirmPassword = string.Empty;
+                await PersonalSync.SyncNowAsync();
+                await ReloadAsync();
+                await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
                 _status = result.Message;
             }
         }
@@ -1239,6 +1245,7 @@
         _profile.ThemeMode = mode;
         await ProfileRepo.SaveAsync(_profile);
         await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
+        PersonalSync.RequestBackgroundSync();
     }
 
     private async Task SetColorSchemeAsync(ColorScheme scheme)
@@ -1246,18 +1253,21 @@
         _profile.ColorScheme = scheme;
         await ProfileRepo.SaveAsync(_profile);
         await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
+        PersonalSync.RequestBackgroundSync();
     }
 
     private async Task SetPinCalorieSummaryAsync(bool pin)
     {
         _profile.PinCalorieSummary = pin;
         await ProfileRepo.SaveAsync(_profile);
+        PersonalSync.RequestBackgroundSync();
     }
 
     private async Task SetSummaryStyleAsync(CalorieSummaryStyle style)
     {
         _profile.SummaryStyle = style;
         await ProfileRepo.SaveAsync(_profile);
+        PersonalSync.RequestBackgroundSync();
     }
 
     private async Task SetShowFoodsInBottomNavAsync(bool show)
@@ -1265,6 +1275,7 @@
         _profile.ShowFoodsInBottomNav = show;
         await ProfileRepo.SaveAsync(_profile);
         LayoutState.SetShowFoodsInBottomNav(show);
+        PersonalSync.RequestBackgroundSync();
     }
 
     private async Task SaveInitialCurrentWeightAsync(double weightKg)
@@ -1287,6 +1298,7 @@
         _profile.DailyCalorieGoal = rounded;
         SyncGoalWeightToProfile();
         await ProfileRepo.SaveAsync(_profile);
+        PersonalSync.RequestBackgroundSync();
 
         if (_latestWeightKg is null && ConvertWeightInputToKg(ParsePositiveWeightInput(_currentWeightText)) is double enteredKg)
         {
@@ -1300,6 +1312,7 @@
     {
         SyncGoalWeightToProfile();
         await ProfileRepo.SaveAsync(_profile);
+        PersonalSync.RequestBackgroundSync();
         _status = "Saved!";
     }
 
@@ -1313,6 +1326,7 @@
             {
                 await ProfileRepo.SaveAsync(_profile);
                 await SaveInitialCurrentWeightAsync(enteredKg);
+                PersonalSync.RequestBackgroundSync();
                 _status = "Saved your current weight and goal settings!";
                 return;
             }
@@ -1326,6 +1340,7 @@
         }
 
         await ProfileRepo.SaveAsync(_profile);
+        PersonalSync.RequestBackgroundSync();
         _status = "Saved!";
     }
 
@@ -1373,6 +1388,7 @@
             _slots[i].SortOrder = i;
             await SlotRepo.SaveAsync(_slots[i]);
         }
+        PersonalSync.RequestBackgroundSync();
         _status = "Updated meal slot order.";
     }
 
@@ -1425,6 +1441,7 @@
         _slotModalOpen = false;
         _editingSlotId = null;
         _newSlotName = string.Empty;
+        PersonalSync.RequestBackgroundSync();
         await ReloadAsync();
     }
 
@@ -1460,12 +1477,14 @@
             _status = "Water tracking hidden from Diary (past water logs preserved).";
         }
 
+        PersonalSync.RequestBackgroundSync();
         await ReloadAsync();
     }
 
     private async Task ArchiveSlotAsync(Guid id)
     {
         await SlotRepo.DeleteOrArchiveAsync(id);
+        PersonalSync.RequestBackgroundSync();
         _status = "Meal slot removed from active diary (past entries preserved).";
         await ReloadAsync();
     }

@@ -1402,4 +1402,125 @@ public class SqliteRepositoryAndLookupTests
         Assert.Single(pushedFoodLogBodies);
         Assert.Contains("Old Historical Lunch", pushedFoodLogBodies[0]);
     }
+
+    [Fact]
+    public async Task FreshBrowserSignIn_PullsAppearanceSettingsFromCloudInsteadOfOverwritingWithDefaults()
+    {
+        using var personalEngine = new InMemoryPersonalSqliteEngine();
+        using var foodsEngine = new InMemoryFoodsSqliteEngine();
+        var personalInit = new PersonalSqliteSchemaInitializer(personalEngine);
+        var foodsInit = new FoodsSqliteSchemaInitializer(foodsEngine, personalEngine);
+
+        var profileRepo = new SqliteUserProfileRepository(personalEngine, personalInit);
+        var slotRepo = new SqliteMealSlotRepository(personalEngine, personalInit);
+        var mealRepo = new SqliteMealRepository(personalEngine, personalInit);
+        var logRepo = new SqliteFoodLogRepository(personalEngine, personalInit);
+        var bodyRepo = new SqliteBodyMeasurementRepository(personalEngine, personalInit);
+        var waterRepo = new SqliteWaterLogRepository(personalEngine, personalInit);
+        var foodRepo = new SqliteFoodItemRepository(foodsEngine, foodsInit);
+
+        // Fresh browser opens app before signing in -> auto-creates default profile & slots with UnixEpoch timestamp
+        var initialDefault = await profileRepo.GetOrCreateAsync();
+        Assert.Equal(DateTime.UnixEpoch, initialDefault.UpdatedAtUtc);
+
+        var userId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        var pastCloudTimestamp = DateTime.UtcNow.AddHours(-2).ToString("O");
+        var profilePushed = false;
+
+        var handler = new FakeHttpHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Post && path.StartsWith("/auth/v1/token?grant_type=password", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    {
+                      "access_token": "jwt-fresh-1",
+                      "refresh_token": "ref-fresh-1",
+                      "expires_in": 3600,
+                      "user": { "id": "{{userId}}", "email": "fresh@example.com" }
+                    }
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/user_entitlements", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""[{ "tier": "free", "valid_until": null }]""", System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/user_profiles", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    [{
+                      "user_id": "{{userId}}",
+                      "daily_calorie_goal": 2100,
+                      "protein_goal_g": 140,
+                      "carbs_goal_g": 200,
+                      "fat_goal_g": 65,
+                      "saturated_fat_goal_g": 20,
+                      "sugar_goal_g": 45,
+                      "salt_goal_g": 6,
+                      "fibre_goal_g": 30,
+                      "daily_water_goal_ml": 2500,
+                      "theme_mode": 1,
+                      "color_scheme": 2,
+                      "unit_system": 1,
+                      "pin_calorie_summary": false,
+                      "summary_style": 1,
+                      "show_foods_in_bottom_nav": false,
+                      "updated_at_utc": "{{pastCloudTimestamp}}"
+                    }]
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Post && path.StartsWith("/rest/v1/user_profiles", StringComparison.Ordinal))
+            {
+                profilePushed = true;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("[]", System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+        });
+
+        var options = new SupabaseOptions { Url = "https://example.supabase.co", PublishableKey = "sb_publishable_test_key" };
+        var storage = new InMemoryKeyValueStorage();
+        using var http = new HttpClient(handler);
+        var auth = new SupabaseAuthService(http, options, storage);
+        var catalog = new SupabaseFoodCatalogService(http, options, auth);
+        var sync = new SupabasePersonalSyncService(
+            http, options, auth, storage,
+            profileRepo, slotRepo, mealRepo, logRepo, bodyRepo, waterRepo, foodRepo, catalog);
+
+        Assert.True((await auth.SignInAsync("fresh@example.com", "secret123")).Succeeded);
+        var result = await sync.SyncNowAsync();
+        Assert.True(result.Succeeded);
+        Assert.False(profilePushed);
+
+        var synced = await profileRepo.GetOrCreateAsync();
+        Assert.Equal(ThemeMode.Dark, synced.ThemeMode);
+        Assert.Equal(ColorScheme.Purple, synced.ColorScheme);
+        Assert.Equal(UnitSystem.UkImperial, synced.UnitSystem);
+        Assert.False(synced.PinCalorieSummary);
+        Assert.Equal(CalorieSummaryStyle.Compact, synced.SummaryStyle);
+        Assert.False(synced.ShowFoodsInBottomNav);
+        Assert.Equal(2100, synced.DailyCalorieGoal);
+    }
 }

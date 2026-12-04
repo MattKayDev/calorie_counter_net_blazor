@@ -51,8 +51,8 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
             };
         }
 
-        var profile = new UserProfile();
-        await SaveAsync(profile, ct);
+        var profile = new UserProfile { UpdatedAtUtc = DateTime.UnixEpoch };
+        await SaveFromSyncAsync(profile, ct);
         return profile;
     }
 

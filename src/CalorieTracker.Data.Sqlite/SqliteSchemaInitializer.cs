@@ -172,11 +172,11 @@ public sealed class PersonalSqliteSchemaInitializer
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "ShowFoodsInBottomNav", "INTEGER NOT NULL DEFAULT 1", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "FoodLogEntries", "MeasurementUnit", "TEXT NOT NULL DEFAULT 'g'", ct);
 
-        // Seed default meal slots if none exist
+        // Seed default meal slots if none exist (epoch timestamp so real cloud slots always win on first sign-in)
         var existingSlots = await _engine.QueryAsync("SELECT COUNT(*) AS Cnt FROM MealSlots;", null, ct);
         if (existingSlots.Count == 0 || RowReader.GetInt(existingSlots[0], "Cnt") == 0)
         {
-            var now = DateTime.UtcNow.ToString("O");
+            var seedTime = DateTime.UnixEpoch.ToString("O");
             var defaults = new[]
             {
                 (MealSlot.BreakfastSlotId, "Breakfast", "🌅", 0),
@@ -188,7 +188,7 @@ public sealed class PersonalSqliteSchemaInitializer
             {
                 await _engine.ExecuteAsync(
                     "INSERT OR IGNORE INTO MealSlots (Id, Name, Icon, SortOrder, IsArchived, UpdatedAtUtc) VALUES (?, ?, ?, ?, 0, ?);",
-                    new object?[] { id.ToString(), name, icon, order, now },
+                    new object?[] { id.ToString(), name, icon, order, seedTime },
                     ct);
             }
         }
@@ -202,7 +202,7 @@ public sealed class PersonalSqliteSchemaInitializer
         {
             await _engine.ExecuteAsync(
                 "INSERT OR IGNORE INTO MealSlots (Id, Name, Icon, SortOrder, IsArchived, UpdatedAtUtc) VALUES (?, ?, ?, ?, 0, ?);",
-                new object?[] { MealSlot.WaterSlotId.ToString(), "Water", "water", -1, DateTime.UtcNow.ToString("O") },
+                new object?[] { MealSlot.WaterSlotId.ToString(), "Water", "water", -1, DateTime.UnixEpoch.ToString("O") },
                 ct);
         }
 
