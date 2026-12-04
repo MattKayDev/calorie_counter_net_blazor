@@ -11,6 +11,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DiaryService>();
         services.AddScoped<AppLayoutState>();
         services.AddScoped<IAuthService, SupabaseAuthService>();
+        services.AddScoped<ISupabaseFoodCatalogService, SupabaseFoodCatalogService>();
         return services;
     }
 }

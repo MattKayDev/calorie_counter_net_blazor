@@ -1,9 +1,11 @@
 @inherits LayoutComponentBase
 @inject IUserProfileRepository ProfileRepo
+@inject IFoodItemRepository FoodRepo
 @inject IThemeService ThemeService
 @inject IAppUpdateService AppUpdate
 @inject IConnectivityService Connectivity
 @inject IAuthService Auth
+@inject ISupabaseFoodCatalogService CloudCatalog
 @inject AppLayoutState LayoutState
 @implements IDisposable
 
@@ -63,6 +65,7 @@
     {
         AppUpdate.UpdateAvailableChanged += HandleUpdateAvailable;
         Connectivity.ConnectivityChanged += HandleConnectivityChanged;
+        Auth.AuthStateChanged += HandleAuthStateChanged;
         LayoutState.Changed += HandleLayoutStateChanged;
         try
         {
@@ -77,7 +80,24 @@
 
         await Connectivity.StartWatchingAsync();
         await AppUpdate.StartWatchingAsync();
-        _ = Auth.InitializeAsync();
+        _ = InitializeAuthAndCatalogAsync();
+    }
+
+    private async Task InitializeAuthAndCatalogAsync()
+    {
+        await Auth.InitializeAsync();
+        if (Auth.IsAuthenticated)
+        {
+            await CloudCatalog.SyncCustomFoodsAsync(FoodRepo);
+        }
+    }
+
+    private void HandleAuthStateChanged()
+    {
+        if (Auth.IsAuthenticated)
+        {
+            _ = CloudCatalog.SyncCustomFoodsAsync(FoodRepo);
+        }
     }
 
     private void HandleUpdateAvailable()
@@ -102,6 +122,7 @@
     {
         AppUpdate.UpdateAvailableChanged -= HandleUpdateAvailable;
         Connectivity.ConnectivityChanged -= HandleConnectivityChanged;
+        Auth.AuthStateChanged -= HandleAuthStateChanged;
         LayoutState.Changed -= HandleLayoutStateChanged;
     }
 }

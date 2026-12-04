@@ -1,6 +1,7 @@
 @page "/foods"
 @inject IFoodItemRepository FoodRepo
 @inject IFoodLookupService FoodLookup
+@inject ISupabaseFoodCatalogService CloudCatalog
 @inject IMealRepository MealRepo
 @implements IDisposable
 
@@ -593,7 +594,8 @@
             _editFood.ServingSizeG = 100;
         if (string.IsNullOrWhiteSpace(_editFood.ServingDescription))
             _editFood.ServingDescription = $"{_editFood.ServingSizeG:0.#}{_editFood.UnitLabel}";
-        await FoodRepo.UpsertAsync(_editFood);
+        var saved = await FoodRepo.UpsertAsync(_editFood);
+        await CloudCatalog.UpsertCustomFoodAsync(saved);
         _foodModalOpen = false;
         _notice = _isEditingFood
             ? $"Updated \"{_editFood.Name}\"."
@@ -603,7 +605,12 @@
 
     private async Task DeleteFoodAsync(Guid id)
     {
+        var existing = await FoodRepo.GetByIdAsync(id);
         await FoodRepo.SoftDeleteAsync(id);
+        if (existing?.Source == FoodSource.Custom)
+        {
+            await CloudCatalog.SoftDeleteCustomFoodAsync(id);
+        }
         await ReloadAsync();
     }
 

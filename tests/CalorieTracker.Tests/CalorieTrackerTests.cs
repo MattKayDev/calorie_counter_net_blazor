@@ -1079,4 +1079,156 @@ public class SqliteRepositoryAndLookupTests
         Assert.Contains(slots, s => s.Id == MealSlot.SnacksSlotId && s.Name == "Snacks");
         Assert.Contains(slots, s => s.Id == MealSlot.WaterSlotId && s.IsWaterTracker);
     }
+
+    [Fact]
+    public async Task HybridFoodCatalog_BarcodeLookupAndCustomFoodSync_WorkEndToEnd()
+    {
+        using var personalEngine = new InMemoryPersonalSqliteEngine();
+        using var foodsEngine = new InMemoryFoodsSqliteEngine();
+        var foodsInit = new FoodsSqliteSchemaInitializer(foodsEngine, personalEngine);
+        var foodRepo = new SqliteFoodItemRepository(foodsEngine, foodsInit);
+
+        var userId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        var remoteCloudId = Guid.Parse("22222222-2222-2222-2222-222222222201");
+        var remoteCustomId = Guid.Parse("22222222-2222-2222-2222-222222222202");
+        var sharedCachePosts = 0;
+        var customPushPosts = 0;
+
+        var handler = new FakeHttpHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Post && path.StartsWith("/auth/v1/token?grant_type=password", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    {
+                      "access_token": "jwt-catalog-1",
+                      "refresh_token": "ref-1",
+                      "expires_in": 3600,
+                      "user": { "id": "{{userId}}", "email": "user@example.com" }
+                    }
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/user_entitlements", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""[{ "tier": "free", "valid_until": null }]""", System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.Contains("barcode=eq.7777777777777", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    [{
+                      "id": "{{remoteCloudId}}",
+                      "owner_user_id": null,
+                      "name": "Cloud Almond Milk",
+                      "brand": "Alpro",
+                      "barcode": "7777777777777",
+                      "source": 1,
+                      "serving_size_g": 200,
+                      "serving_description": "1 glass (200ml)",
+                      "measurement_unit": "ml",
+                      "calories_per_100g": 24,
+                      "protein_per_100g": 0.5,
+                      "carbs_per_100g": 3.0,
+                      "fat_per_100g": 1.1,
+                      "is_deleted": false,
+                      "updated_at_utc": "2026-12-04T20:00:00Z"
+                    }]
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.Contains("barcode=eq.5000159461122", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("[]", System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.Contains($"owner_user_id=eq.{userId}", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    [{
+                      "id": "{{remoteCustomId}}",
+                      "owner_user_id": "{{userId}}",
+                      "name": "Cloud Overnight Oats",
+                      "brand": "Home",
+                      "source": 0,
+                      "serving_size_g": 100,
+                      "serving_description": "100g",
+                      "measurement_unit": "g",
+                      "calories_per_100g": 340,
+                      "is_deleted": false,
+                      "updated_at_utc": "2026-12-04T20:00:00Z"
+                    }]
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Post && path.StartsWith("/rest/v1/food_items", StringComparison.Ordinal))
+            {
+                if (path.Contains("on_conflict=id", StringComparison.Ordinal))
+                    customPushPosts++;
+                else
+                    sharedCachePosts++;
+
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+            }
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        });
+
+        var options = new SupabaseOptions { Url = "https://example.supabase.co", PublishableKey = "sb_publishable_test_key" };
+        using var http = new HttpClient(handler);
+        var auth = new SupabaseAuthService(http, options, new InMemoryKeyValueStorage());
+        var catalog = new SupabaseFoodCatalogService(http, options, auth);
+        var fakeOff = new FakeOpenFoodFactsClient();
+        var lookup = new FoodLookupService(foodRepo, fakeOff, catalog);
+
+        // 1. Guest barcode hit in Supabase shared catalog -> skips Open Food Facts completely & caches locally!
+        var cloudHit = await lookup.LookupByBarcodeAsync("7777777777777");
+        Assert.NotNull(cloudHit.Item);
+        Assert.Equal("Cloud Almond Milk", cloudHit.Item!.Name);
+        Assert.Equal("ml", cloudHit.Item.MeasurementUnit);
+        Assert.Equal(0, fakeOff.BarcodeCalls);
+        Assert.NotNull(await foodRepo.GetByBarcodeAsync("7777777777777"));
+
+        // 2. Sign in -> barcode miss in Supabase falls back to OFF, saves locally, and caches to Supabase shared catalog!
+        var signIn = await auth.SignInAsync("user@example.com", "secret123");
+        Assert.True(signIn.Succeeded);
+
+        var offHit = await lookup.LookupByBarcodeAsync("5000159461122");
+        Assert.NotNull(offHit.Item);
+        Assert.Equal("Snickers Bar", offHit.Item!.Name);
+        Assert.Equal(1, fakeOff.BarcodeCalls);
+        Assert.Equal(1, sharedCachePosts);
+
+        // 3. SyncCustomFoodsAsync pulls remote private custom food & pushes local custom food
+        await foodRepo.UpsertAsync(new FoodItem
+        {
+            Name = "Local Protein Pancakes",
+            Source = FoodSource.Custom,
+            CaloriesPer100G = 210
+        });
+        var synced = await catalog.SyncCustomFoodsAsync(foodRepo);
+        Assert.Equal(2, synced);
+        Assert.Equal(1, customPushPosts);
+        var customFoods = await foodRepo.GetBySourceAsync(FoodSource.Custom);
+        Assert.Contains(customFoods, f => f.Id == remoteCustomId && f.Name == "Cloud Overnight Oats");
+        Assert.Contains(customFoods, f => f.Name == "Local Protein Pancakes");
+    }
 }
