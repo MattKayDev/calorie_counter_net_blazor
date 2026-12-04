@@ -30,6 +30,7 @@ public static class AppIcons
     public const string Download = "download";
     public const string Upload = "upload";
     public const string Share = "share";
+    public const string Flag = "flag";
 
     // Domain & settings sections
     public const string Water = "water";

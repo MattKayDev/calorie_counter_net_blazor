@@ -49,6 +49,7 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
     private readonly IFoodItemRepository _foodRepo;
     private readonly ISupabaseFoodCatalogService _cloudCatalog;
     private readonly IDatabaseBackupService? _backupService;
+    private readonly IErrorLogService? _errorLog;
 
     private readonly SemaphoreSlim _syncLock = new(1, 1);
     private CancellationTokenSource? _debounceCts;
@@ -72,7 +73,8 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
         IWaterLogRepository waterRepo,
         IFoodItemRepository foodRepo,
         ISupabaseFoodCatalogService cloudCatalog,
-        IDatabaseBackupService? backupService = null)
+        IDatabaseBackupService? backupService = null,
+        IErrorLogService? errorLog = null)
     {
         _http = http;
         _options = options;
@@ -87,6 +89,7 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
         _foodRepo = foodRepo;
         _cloudCatalog = cloudCatalog;
         _backupService = backupService;
+        _errorLog = errorLog;
     }
 
     public async Task<LocalDataSummary> InspectLocalDataForMergeAsync(Guid targetUserId, CancellationToken ct = default)
@@ -228,7 +231,9 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
         }
         catch (Exception ex)
         {
-            LastSyncSummary = $"Sync failed: {ex.Message}";
+            if (_errorLog is not null)
+                await _errorLog.LogErrorAsync("PersonalSync", ex.Message, ex.ToString(), CancellationToken.None);
+            LastSyncSummary = "Sync hit an unexpected error. You can try again or report a problem in Settings.";
             return new SyncResult(false, 0, 0, LastSyncSummary);
         }
         finally

@@ -82,10 +82,10 @@ begin
         raise exception 'Sign in required to accept a diary share.';
     end if;
 
-    select * into v_row
-    from public.diary_shares
-    where upper(invite_code) = v_code
-      and status = 'pending'
+    select ds.* into v_row
+    from public.diary_shares ds
+    where upper(ds.invite_code) = v_code
+      and ds.status = 'pending'
     limit 1;
 
     if not found then
@@ -96,11 +96,11 @@ begin
         raise exception 'You cannot accept your own diary invite.';
     end if;
 
-    update public.diary_shares
+    update public.diary_shares ds
     set viewer_user_id = v_uid,
         status = 'accepted',
         updated_at_utc = timezone('utc', now())
-    where diary_shares.id = v_row.id;
+    where ds.id = v_row.id;
 
     return query
     select v_row.id, v_row.owner_user_id, v_row.owner_label, v_row.share_body_metrics, 'accepted'::text;

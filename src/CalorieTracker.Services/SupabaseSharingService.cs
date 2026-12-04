@@ -62,12 +62,18 @@ public sealed class SupabaseSharingService : ISupabaseSharingService
     private readonly HttpClient _http;
     private readonly SupabaseOptions _options;
     private readonly IAuthService _auth;
+    private readonly IErrorLogService? _errorLog;
 
-    public SupabaseSharingService(HttpClient http, SupabaseOptions options, IAuthService auth)
+    public SupabaseSharingService(
+        HttpClient http,
+        SupabaseOptions options,
+        IAuthService auth,
+        IErrorLogService? errorLog = null)
     {
         _http = http;
         _options = options;
         _auth = auth;
+        _errorLog = errorLog;
     }
 
     public async Task<ShareCreateResult> ShareFoodAsync(FoodItem food, CancellationToken ct = default)
@@ -172,7 +178,12 @@ public sealed class SupabaseSharingService : ISupabaseSharingService
             using var req = CreateRequest(HttpMethod.Post, url, Encoding.UTF8.GetString(ms.ToArray()), prefer: "return=minimal");
             using var resp = await _http.SendAsync(req, ct);
             if (!resp.IsSuccessStatusCode)
-                return new DiaryShareResult(false, null, "Could not create invite code.");
+            {
+                var errBody = await resp.Content.ReadAsStringAsync(ct);
+                if (_errorLog is not null)
+                    await _errorLog.LogErrorAsync("Sharing.CreateInvite", $"Failed to create diary invite (HTTP {(int)resp.StatusCode})", errBody, CancellationToken.None);
+                return new DiaryShareResult(false, null, "Could not create invite code right now. Please try again.");
+            }
 
             var record = new DiaryShareRecord(id, _auth.CurrentSession.UserId, null, code, cleanLabel, shareBodyMetrics, "pending", now);
             return new DiaryShareResult(true, record, $"Invite code {code} created.");
@@ -211,8 +222,11 @@ public sealed class SupabaseSharingService : ISupabaseSharingService
 
             if (!resp.IsSuccessStatusCode)
             {
-                var err = ExtractPostgrestError(body, "Invite code not found or already used.");
-                return new DiaryShareResult(false, null, err);
+                var rawErr = ExtractPostgrestError(body, "Invite code not found or already used.");
+                var friendly = SupabaseErrorLogService.SanitizeUserError(rawErr, "Could not accept this invite code right now. Please try again.");
+                if (_errorLog is not null)
+                    await _errorLog.LogErrorAsync("Sharing.AcceptInvite", rawErr, $"HTTP {(int)resp.StatusCode}: {body}", CancellationToken.None);
+                return new DiaryShareResult(false, null, friendly);
             }
 
             using var doc = JsonDocument.Parse(body);

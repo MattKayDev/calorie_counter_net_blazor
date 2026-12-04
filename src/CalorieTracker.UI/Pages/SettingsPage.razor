@@ -11,6 +11,7 @@
 @inject IConnectivityService Connectivity
 @inject IPersonalSyncService PersonalSync
 @inject ISupabaseSharingService Sharing
+@inject IErrorLogService ErrorLog
 @inject IClipboardService Clipboard
 @inject AppLayoutState LayoutState
 @inject DiaryService Diary
@@ -166,6 +167,17 @@
                         <div class="ct-menu-sub">
                             @(_updateAvailable ? "Update ready to install!" : "Check for and install newer app versions")
                         </div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.ReportProblem)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Flag" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Report a Problem</div>
+                        <div class="ct-menu-sub">Send feedback or report a bug with diagnostic details</div>
                     </div>
                 </div>
                 <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
@@ -876,6 +888,57 @@
             </div>
         </div>
     }
+    else if (_section == SettingsSection.ReportProblem)
+    {
+        <div class="ct-card">
+            <div class="ct-card-header" style="align-items:flex-start; margin-bottom:8px;">
+                <h2 class="ct-card-title"><span style="color:var(--ct-green);"><AppIcon Name="@AppIcons.Flag" Size="18" /></span> Report a Problem</h2>
+                <span class="ct-badge ct-badge-gray" style="flex-shrink:0; white-space:nowrap;">@AppInfo.DisplayVersion</span>
+            </div>
+            <div class="ct-muted" style="margin-bottom:12px;">
+                Describe what went wrong and we'll save your report along with the app version@(ErrorLog.LatestError is not null ? " and your most recent error" : "").
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_reportError))
+            {
+                <div class="ct-alert ct-alert-error" style="margin-bottom:10px;">@_reportError</div>
+            }
+
+            <div class="ct-field">
+                <label class="ct-label">Your Email (optional)</label>
+                <input class="ct-input" type="email" placeholder="you@example.com" @bind="_reportEmail" />
+            </div>
+
+            <div class="ct-field">
+                <label class="ct-label">What happened? *</label>
+                <textarea class="ct-input" rows="4" style="min-height:104px; resize:vertical;"
+                          placeholder="Tell us what you were doing and what happened..."
+                          @bind="_reportDescription"></textarea>
+            </div>
+
+            @if (ErrorLog.LatestError is RecordedError latestErr)
+            {
+                <div class="ct-field">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                        <label class="ct-label" style="margin:0;">Attach Latest Error</label>
+                        <div class="ct-tabs" style="width:160px;">
+                            <button type="button" class="ct-tab @(_reportIncludeError ? "active" : "")" @onclick="() => _reportIncludeError = true">Yes</button>
+                            <button type="button" class="ct-tab @(!_reportIncludeError ? "active" : "")" @onclick="() => _reportIncludeError = false">No</button>
+                        </div>
+                    </div>
+                    <div class="ct-muted" style="font-size:0.76rem; padding:8px 10px; border-radius:10px; background:var(--ct-surface-muted); word-break:break-word;">
+                        <strong>@latestErr.Area</strong> (@latestErr.OccurredAtUtc.ToLocalTime().ToString("HH:mm")): @latestErr.Message
+                    </div>
+                </div>
+            }
+
+            <button class="ct-btn ct-btn-primary" style="width:100%; margin-top:6px;"
+                    disabled="@(_reportBusy || !Connectivity.IsOnline)"
+                    @onclick="SubmitProblemReportAsync">
+                @(_reportBusy ? "Sending report..." : "Send Report")
+            </button>
+        </div>
+    }
 </div>
 
 @if (_slotModalOpen)
@@ -1018,7 +1081,8 @@
         ProfileUnits,
         MealSlots,
         Backups,
-        Updates
+        Updates,
+        ReportProblem
     }
 
     private SettingsSection _section = SettingsSection.Menu;
@@ -1044,6 +1108,11 @@
     private bool _mergeModalOpen;
     private bool _mergeBusy;
     private LocalDataSummary? _pendingMergeSummary;
+    private string _reportEmail = string.Empty;
+    private string _reportDescription = string.Empty;
+    private bool _reportIncludeError = true;
+    private bool _reportBusy;
+    private string? _reportError;
     private UserProfile _profile = new();
     private List<MealSlot> _slots = new();
     private bool _waterEnabled;
@@ -1137,6 +1206,12 @@
                 _shareOwnerLabel = Auth.CurrentSession.Email.Split('@')[0];
             await LoadSharesAsync();
         }
+        else if (section == SettingsSection.ReportProblem)
+        {
+            _reportError = null;
+            if (string.IsNullOrWhiteSpace(_reportEmail) && Auth.CurrentSession is not null)
+                _reportEmail = Auth.CurrentSession.Email;
+        }
     }
 
     private async Task LoadDatabaseSizesAsync()
@@ -1171,6 +1246,7 @@
         SettingsSection.MealSlots => "Meal Times",
         SettingsSection.Backups => "Backups",
         SettingsSection.Updates => "Updates",
+        SettingsSection.ReportProblem => "Report a Problem",
         _ => "Settings"
     };
 
@@ -1457,6 +1533,30 @@
         finally
         {
             _shareBusy = false;
+        }
+    }
+
+    private async Task SubmitProblemReportAsync()
+    {
+        _reportError = null;
+        _status = null;
+        _reportBusy = true;
+        try
+        {
+            var res = await ErrorLog.SubmitProblemReportAsync(_reportDescription, _reportEmail, _reportIncludeError);
+            if (res.Succeeded)
+            {
+                _reportDescription = string.Empty;
+                _status = res.Message;
+            }
+            else
+            {
+                _reportError = res.Message;
+            }
+        }
+        finally
+        {
+            _reportBusy = false;
         }
     }
 

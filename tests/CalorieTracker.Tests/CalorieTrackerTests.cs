@@ -1768,4 +1768,55 @@ public class SqliteRepositoryAndLookupTests
         Assert.False((await sync.InspectLocalDataForMergeAsync(userA)).NeedsMergePrompt);
         Assert.True((await sync.InspectLocalDataForMergeAsync(userB)).NeedsMergePrompt);
     }
+
+    [Fact]
+    public async Task ErrorLogService_SanitizesSqlErrors_LogsToSupabase_AndAttachesLatestErrorToProblemReport()
+    {
+        // Sanitizer replaces SQL/Postgres jargon with friendly fallback while keeping clean user messages intact
+        Assert.Equal(
+            "Friendly fallback",
+            SupabaseErrorLogService.SanitizeUserError("column reference \"status\" is ambiguous", "Friendly fallback"));
+        Assert.Equal(
+            "You cannot accept your own diary invite.",
+            SupabaseErrorLogService.SanitizeUserError("You cannot accept your own diary invite.", "Friendly fallback"));
+
+        string? loggedErrorBody = null;
+        string? submittedReportBody = null;
+        var handler = new FakeHttpHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Post && path.StartsWith("/rest/v1/app_errors", StringComparison.Ordinal))
+            {
+                loggedErrorBody = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+            }
+
+            if (req.Method == HttpMethod.Post && path.StartsWith("/rest/v1/problem_reports", StringComparison.Ordinal))
+            {
+                submittedReportBody = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+            }
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        });
+
+        var options = new SupabaseOptions { Url = "https://example.supabase.co", PublishableKey = "sb_publishable_test_key" };
+        using var http = new HttpClient(handler);
+        var auth = new SupabaseAuthService(http, options, new InMemoryKeyValueStorage());
+        var errorLog = new SupabaseErrorLogService(http, options, auth);
+
+        await errorLog.LogErrorAsync("Sharing.AcceptInvite", "column reference \"status\" is ambiguous", "HTTP 400");
+        Assert.NotNull(errorLog.LatestError);
+        Assert.NotNull(loggedErrorBody);
+        Assert.Contains("Sharing.AcceptInvite", loggedErrorBody);
+        Assert.Contains("ambiguous", loggedErrorBody);
+
+        var report = await errorLog.SubmitProblemReportAsync("Tried sharing my diary with myself.", "me@example.com", includeLatestError: true);
+        Assert.True(report.Succeeded);
+        Assert.NotNull(submittedReportBody);
+        Assert.Contains("Tried sharing my diary with myself.", submittedReportBody);
+        Assert.Contains("me@example.com", submittedReportBody);
+        Assert.Contains("ambiguous", submittedReportBody);
+        Assert.Contains(AppInfo.Version, submittedReportBody);
+    }
 }
