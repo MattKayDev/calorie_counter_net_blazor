@@ -1,11 +1,10 @@
 @inherits LayoutComponentBase
 @inject IUserProfileRepository ProfileRepo
-@inject IFoodItemRepository FoodRepo
 @inject IThemeService ThemeService
 @inject IAppUpdateService AppUpdate
 @inject IConnectivityService Connectivity
 @inject IAuthService Auth
-@inject ISupabaseFoodCatalogService CloudCatalog
+@inject IPersonalSyncService PersonalSync
 @inject AppLayoutState LayoutState
 @implements IDisposable
 
@@ -86,18 +85,42 @@
     private async Task InitializeAuthAndCatalogAsync()
     {
         await Auth.InitializeAsync();
-        if (Auth.IsAuthenticated)
+        if (Auth.IsAuthenticated && Connectivity.IsOnline)
         {
-            await CloudCatalog.SyncCustomFoodsAsync(FoodRepo);
+            var res = await PersonalSync.SyncNowAsync();
+            if (res.PulledCount > 0)
+            {
+                await RefreshThemeFromProfileAsync();
+            }
         }
     }
 
     private void HandleAuthStateChanged()
     {
-        if (Auth.IsAuthenticated)
+        if (Auth.IsAuthenticated && Connectivity.IsOnline)
         {
-            _ = CloudCatalog.SyncCustomFoodsAsync(FoodRepo);
+            _ = SyncAndRefreshThemeAsync();
         }
+    }
+
+    private async Task SyncAndRefreshThemeAsync()
+    {
+        var res = await PersonalSync.SyncNowAsync();
+        if (res.PulledCount > 0)
+        {
+            await RefreshThemeFromProfileAsync();
+        }
+    }
+
+    private async Task RefreshThemeFromProfileAsync()
+    {
+        try
+        {
+            var profile = await ProfileRepo.GetOrCreateAsync();
+            LayoutState.SetShowFoodsInBottomNav(profile.ShowFoodsInBottomNav);
+            await ThemeService.ApplyThemeAsync(profile.ThemeMode, profile.ColorScheme);
+        }
+        catch { }
     }
 
     private void HandleUpdateAvailable()
@@ -108,6 +131,10 @@
 
     private void HandleConnectivityChanged()
     {
+        if (Connectivity.IsOnline && Auth.IsAuthenticated)
+        {
+            PersonalSync.RequestBackgroundSync();
+        }
         InvokeAsync(StateHasChanged);
     }
 

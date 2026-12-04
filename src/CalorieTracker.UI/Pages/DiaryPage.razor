@@ -4,6 +4,7 @@
 @inject IMealSlotRepository SlotRepo
 @inject IFoodLogRepository LogRepo
 @inject IWaterLogRepository WaterRepo
+@inject IPersonalSyncService PersonalSync
 @inject DiaryService Diary
 
 <div class="ct-diary-layout">
@@ -376,6 +377,7 @@ else
         _waterLog.Date = _selectedDate;
         _waterLog.AmountMl = Math.Max(0, _waterLog.AmountMl + deltaMl);
         await WaterRepo.SaveAsync(_waterLog);
+        PersonalSync.RequestBackgroundSync();
     }
 
     private async Task CopyYesterdayAsync()
@@ -550,6 +552,7 @@ else
     private async Task DeleteEntryAsync(Guid id)
     {
         await LogRepo.SoftDeleteAsync(id);
+        PersonalSync.RequestBackgroundSync();
         await LoadDayAsync();
     }
 

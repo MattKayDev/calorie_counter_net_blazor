@@ -56,10 +56,17 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
         return profile;
     }
 
-    public async Task SaveAsync(UserProfile profile, CancellationToken ct = default)
+    public Task SaveAsync(UserProfile profile, CancellationToken ct = default) =>
+        SaveInternalAsync(profile, preserveTimestamp: false, ct);
+
+    public Task SaveFromSyncAsync(UserProfile profile, CancellationToken ct = default) =>
+        SaveInternalAsync(profile, preserveTimestamp: true, ct);
+
+    private async Task SaveInternalAsync(UserProfile profile, bool preserveTimestamp, CancellationToken ct)
     {
         await _init.EnsureCreatedAsync(ct);
-        profile.UpdatedAtUtc = DateTime.UtcNow;
+        if (!preserveTimestamp || profile.UpdatedAtUtc == default)
+            profile.UpdatedAtUtc = DateTime.UtcNow;
         await _engine.ExecuteAsync("""
             INSERT INTO UserProfiles (
                 Id, DailyCalorieGoal, ProteinGoalG, CarbsGoalG, FatGoalG, SaturatedFatGoalG,
@@ -134,10 +141,17 @@ public sealed class SqliteMealSlotRepository : IMealSlotRepository
         }).ToList();
     }
 
-    public async Task SaveAsync(MealSlot slot, CancellationToken ct = default)
+    public Task SaveAsync(MealSlot slot, CancellationToken ct = default) =>
+        SaveInternalAsync(slot, preserveTimestamp: false, ct);
+
+    public Task SaveFromSyncAsync(MealSlot slot, CancellationToken ct = default) =>
+        SaveInternalAsync(slot, preserveTimestamp: true, ct);
+
+    private async Task SaveInternalAsync(MealSlot slot, bool preserveTimestamp, CancellationToken ct)
     {
         await _init.EnsureCreatedAsync(ct);
-        slot.UpdatedAtUtc = DateTime.UtcNow;
+        if (!preserveTimestamp || slot.UpdatedAtUtc == default)
+            slot.UpdatedAtUtc = DateTime.UtcNow;
         await _engine.ExecuteAsync("""
             INSERT INTO MealSlots (Id, Name, Icon, SortOrder, IsArchived, UpdatedAtUtc)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -392,12 +406,19 @@ public sealed class SqliteMealRepository : IMealRepository
         _init = init;
     }
 
-    public async Task<List<Meal>> GetAllAsync(CancellationToken ct = default)
+    public Task<List<Meal>> GetAllAsync(CancellationToken ct = default) =>
+        GetAllInternalAsync(includeDeleted: false, ct);
+
+    public Task<List<Meal>> GetAllForSyncAsync(CancellationToken ct = default) =>
+        GetAllInternalAsync(includeDeleted: true, ct);
+
+    private async Task<List<Meal>> GetAllInternalAsync(bool includeDeleted, CancellationToken ct)
     {
         await _init.EnsureCreatedAsync(ct);
-        var mealRows = await _engine.QueryAsync(
-            "SELECT * FROM Meals WHERE IsDeleted = 0 ORDER BY Name ASC;",
-            null, ct);
+        var sql = includeDeleted
+            ? "SELECT * FROM Meals ORDER BY Name ASC;"
+            : "SELECT * FROM Meals WHERE IsDeleted = 0 ORDER BY Name ASC;";
+        var mealRows = await _engine.QueryAsync(sql, null, ct);
 
         var meals = mealRows.Select(MapMeal).ToList();
         if (meals.Count == 0) return meals;
@@ -428,10 +449,17 @@ public sealed class SqliteMealRepository : IMealRepository
         return meal;
     }
 
-    public async Task SaveAsync(Meal meal, CancellationToken ct = default)
+    public Task SaveAsync(Meal meal, CancellationToken ct = default) =>
+        SaveInternalAsync(meal, preserveTimestamp: false, ct);
+
+    public Task SaveFromSyncAsync(Meal meal, CancellationToken ct = default) =>
+        SaveInternalAsync(meal, preserveTimestamp: true, ct);
+
+    private async Task SaveInternalAsync(Meal meal, bool preserveTimestamp, CancellationToken ct)
     {
         await _init.EnsureCreatedAsync(ct);
-        meal.UpdatedAtUtc = DateTime.UtcNow;
+        if (!preserveTimestamp || meal.UpdatedAtUtc == default)
+            meal.UpdatedAtUtc = DateTime.UtcNow;
 
         await _engine.ExecuteAsync("""
             INSERT INTO Meals (Id, Name, Notes, DefaultServings, IsDeleted, UpdatedAtUtc)
@@ -539,6 +567,21 @@ public sealed class SqliteFoodLogRepository : IFoodLogRepository
         return rows.Select(Map).ToList();
     }
 
+    public async Task<List<FoodLogEntry>> GetAllForSyncAsync(DateOnly? fromDate = null, CancellationToken ct = default)
+    {
+        await _init.EnsureCreatedAsync(ct);
+        var rows = fromDate.HasValue
+            ? await _engine.QueryAsync(
+                "SELECT * FROM FoodLogEntries WHERE Date >= ? ORDER BY Date ASC, LoggedAtUtc ASC;",
+                new object?[] { fromDate.Value.ToString("yyyy-MM-dd") },
+                ct)
+            : await _engine.QueryAsync(
+                "SELECT * FROM FoodLogEntries ORDER BY Date ASC, LoggedAtUtc ASC;",
+                null,
+                ct);
+        return rows.Select(Map).ToList();
+    }
+
     public async Task<Dictionary<DateOnly, double>> GetDailyCalorieTotalsAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
     {
         await _init.EnsureCreatedAsync(ct);
@@ -585,10 +628,17 @@ public sealed class SqliteFoodLogRepository : IFoodLogRepository
         return list;
     }
 
-    public async Task SaveAsync(FoodLogEntry entry, CancellationToken ct = default)
+    public Task SaveAsync(FoodLogEntry entry, CancellationToken ct = default) =>
+        SaveInternalAsync(entry, preserveTimestamp: false, ct);
+
+    public Task SaveFromSyncAsync(FoodLogEntry entry, CancellationToken ct = default) =>
+        SaveInternalAsync(entry, preserveTimestamp: true, ct);
+
+    private async Task SaveInternalAsync(FoodLogEntry entry, bool preserveTimestamp, CancellationToken ct)
     {
         await _init.EnsureCreatedAsync(ct);
-        entry.UpdatedAtUtc = DateTime.UtcNow;
+        if (!preserveTimestamp || entry.UpdatedAtUtc == default)
+            entry.UpdatedAtUtc = DateTime.UtcNow;
         await _engine.ExecuteAsync("""
             INSERT INTO FoodLogEntries (
                 Id, Date, MealSlotId, FoodItemId, MealId, NameSnapshot, BrandSnapshot,
@@ -682,6 +732,19 @@ public sealed class SqliteBodyMeasurementRepository : IBodyMeasurementRepository
         return rows.Select(Map).ToList();
     }
 
+    public async Task<List<BodyMeasurement>> GetAllForSyncAsync(DateOnly? fromDate = null, CancellationToken ct = default)
+    {
+        await _init.EnsureCreatedAsync(ct);
+        var rows = fromDate.HasValue
+            ? await _engine.QueryAsync(
+                "SELECT * FROM BodyMeasurements WHERE Date >= ? ORDER BY Date DESC, UpdatedAtUtc DESC;",
+                new object?[] { fromDate.Value.ToString("yyyy-MM-dd") }, ct)
+            : await _engine.QueryAsync(
+                "SELECT * FROM BodyMeasurements ORDER BY Date DESC, UpdatedAtUtc DESC;",
+                null, ct);
+        return rows.Select(Map).ToList();
+    }
+
     public async Task<BodyMeasurement?> GetLatestAsync(CancellationToken ct = default)
     {
         await _init.EnsureCreatedAsync(ct);
@@ -691,10 +754,17 @@ public sealed class SqliteBodyMeasurementRepository : IBodyMeasurementRepository
         return rows.Count > 0 ? Map(rows[0]) : null;
     }
 
-    public async Task SaveAsync(BodyMeasurement m, CancellationToken ct = default)
+    public Task SaveAsync(BodyMeasurement m, CancellationToken ct = default) =>
+        SaveInternalAsync(m, preserveTimestamp: false, ct);
+
+    public Task SaveFromSyncAsync(BodyMeasurement m, CancellationToken ct = default) =>
+        SaveInternalAsync(m, preserveTimestamp: true, ct);
+
+    private async Task SaveInternalAsync(BodyMeasurement m, bool preserveTimestamp, CancellationToken ct)
     {
         await _init.EnsureCreatedAsync(ct);
-        m.UpdatedAtUtc = DateTime.UtcNow;
+        if (!preserveTimestamp || m.UpdatedAtUtc == default)
+            m.UpdatedAtUtc = DateTime.UtcNow;
         await _engine.ExecuteAsync("""
             INSERT INTO BodyMeasurements (
                 Id, Date, WeightKg, HeightCm, NeckCm, WaistCm, HipCm,
@@ -779,11 +849,36 @@ public sealed class SqliteWaterLogRepository : IWaterLogRepository
         return new WaterLog { Date = date, AmountMl = 0 };
     }
 
-    public async Task SaveAsync(WaterLog log, CancellationToken ct = default)
+    public async Task<List<WaterLog>> GetAllForSyncAsync(DateOnly? fromDate = null, CancellationToken ct = default)
+    {
+        await _init.EnsureCreatedAsync(ct);
+        var rows = fromDate.HasValue
+            ? await _engine.QueryAsync(
+                "SELECT * FROM WaterLogs WHERE Date >= ? ORDER BY Date DESC;",
+                new object?[] { fromDate.Value.ToString("yyyy-MM-dd") }, ct)
+            : await _engine.QueryAsync(
+                "SELECT * FROM WaterLogs ORDER BY Date DESC;",
+                null, ct);
+        return rows.Select(r => new WaterLog
+        {
+            Date = RowReader.GetDateOnly(r, "Date"),
+            AmountMl = RowReader.GetInt(r, "AmountMl"),
+            UpdatedAtUtc = RowReader.GetDateTime(r, "UpdatedAtUtc")
+        }).ToList();
+    }
+
+    public Task SaveAsync(WaterLog log, CancellationToken ct = default) =>
+        SaveInternalAsync(log, preserveTimestamp: false, ct);
+
+    public Task SaveFromSyncAsync(WaterLog log, CancellationToken ct = default) =>
+        SaveInternalAsync(log, preserveTimestamp: true, ct);
+
+    private async Task SaveInternalAsync(WaterLog log, bool preserveTimestamp, CancellationToken ct)
     {
         await _init.EnsureCreatedAsync(ct);
         log.AmountMl = Math.Max(0, log.AmountMl);
-        log.UpdatedAtUtc = DateTime.UtcNow;
+        if (!preserveTimestamp || log.UpdatedAtUtc == default)
+            log.UpdatedAtUtc = DateTime.UtcNow;
         await _engine.ExecuteAsync("""
             INSERT INTO WaterLogs (Date, AmountMl, UpdatedAtUtc)
             VALUES (?, ?, ?)

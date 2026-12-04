@@ -49,15 +49,18 @@ public sealed class DiaryService
     private readonly IFoodLogRepository _logRepo;
     private readonly IBodyMeasurementRepository _bodyRepo;
     private readonly IUserProfileRepository _profileRepo;
+    private readonly IPersonalSyncService? _syncService;
 
     public DiaryService(
         IFoodLogRepository logRepo,
         IBodyMeasurementRepository bodyRepo,
-        IUserProfileRepository profileRepo)
+        IUserProfileRepository profileRepo,
+        IPersonalSyncService? syncService = null)
     {
         _logRepo = logRepo;
         _bodyRepo = bodyRepo;
         _profileRepo = profileRepo;
+        _syncService = syncService;
     }
 
     public static NutrientProfile SumNutrients(IEnumerable<FoodLogEntry> entries)
@@ -123,6 +126,7 @@ public sealed class DiaryService
         };
 
         await _logRepo.SaveAsync(entry, ct);
+        _syncService?.RequestBackgroundSync();
         return entry;
     }
 
@@ -160,6 +164,7 @@ public sealed class DiaryService
         };
 
         await _logRepo.SaveAsync(entry, ct);
+        _syncService?.RequestBackgroundSync();
         return entry;
     }
 
@@ -177,6 +182,7 @@ public sealed class DiaryService
         var entry = BuildQuickCalorieEntry(date, mealSlotId, Math.Round(calories, 1), name);
 
         await _logRepo.SaveAsync(entry, ct);
+        _syncService?.RequestBackgroundSync();
         return entry;
     }
 
@@ -201,6 +207,7 @@ public sealed class DiaryService
         }
 
         await _bodyRepo.SaveAsync(measurement, ct);
+        _syncService?.RequestBackgroundSync();
         return measurement;
     }
 
@@ -223,6 +230,7 @@ public sealed class DiaryService
         ApplyScaledQuantity(entry, entry, newGrams, newUnit, newServings, newServingLabel);
 
         await _logRepo.SaveAsync(entry, ct);
+        _syncService?.RequestBackgroundSync();
         return entry;
     }
 
@@ -252,6 +260,7 @@ public sealed class DiaryService
         ApplyScaledQuantity(copy, source, effectiveGrams, targetUnit, targetServings, targetServingLabel);
 
         await _logRepo.SaveAsync(copy, ct);
+        _syncService?.RequestBackgroundSync();
         return copy;
     }
 
@@ -275,6 +284,7 @@ public sealed class DiaryService
         entry.ServingLabel = "Quick calories";
 
         await _logRepo.SaveAsync(entry, ct);
+        _syncService?.RequestBackgroundSync();
         return entry;
     }
 
@@ -294,6 +304,7 @@ public sealed class DiaryService
         var copy = BuildQuickCalorieEntry(targetDate, targetMealSlotId, effectiveCalories, effectiveName);
 
         await _logRepo.SaveAsync(copy, ct);
+        _syncService?.RequestBackgroundSync();
         return copy;
     }
 
@@ -401,6 +412,9 @@ public sealed class DiaryService
             };
             await _logRepo.SaveAsync(copy, ct);
         }
+
+        if (sourceEntries.Count > 0)
+            _syncService?.RequestBackgroundSync();
 
         return sourceEntries.Count;
     }

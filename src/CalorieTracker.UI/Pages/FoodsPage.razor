@@ -2,6 +2,7 @@
 @inject IFoodItemRepository FoodRepo
 @inject IFoodLookupService FoodLookup
 @inject ISupabaseFoodCatalogService CloudCatalog
+@inject IPersonalSyncService PersonalSync
 @inject IMealRepository MealRepo
 @implements IDisposable
 
@@ -650,6 +651,7 @@
     {
         if (string.IsNullOrWhiteSpace(_editMeal.Name) || _editMeal.Ingredients.Count == 0) return;
         await MealRepo.SaveAsync(_editMeal);
+        PersonalSync.RequestBackgroundSync();
         _mealModalOpen = false;
         _notice = $"Saved meal \"{_editMeal.Name}\".";
         await ReloadAsync();
@@ -658,6 +660,7 @@
     private async Task DeleteMealAsync(Guid id)
     {
         await MealRepo.SoftDeleteAsync(id);
+        PersonalSync.RequestBackgroundSync();
         await ReloadAsync();
     }
 

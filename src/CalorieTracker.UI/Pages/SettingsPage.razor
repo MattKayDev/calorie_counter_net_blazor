@@ -9,6 +9,7 @@
 @inject IAppUpdateService AppUpdate
 @inject IAuthService Auth
 @inject IConnectivityService Connectivity
+@inject IPersonalSyncService PersonalSync
 @inject AppLayoutState LayoutState
 @inject DiaryService Diary
 @inject NavigationManager Nav
@@ -599,7 +600,7 @@
                 <div class="ct-muted" style="margin-bottom:12px;">
                     Signed in as <strong>@Auth.CurrentSession.Email</strong>.
                 </div>
-                <div class="ct-muted" style="margin-bottom:14px;">
+                <div class="ct-muted" style="margin-bottom:12px;">
                     @if (Auth.CurrentTier == AccountTier.Pro)
                     {
                         <span>Your <strong>Pro Sync</strong> account includes unlimited cloud history backup alongside full local on-device storage.</span>
@@ -610,11 +611,25 @@
                     }
                 </div>
 
+                @if (PersonalSync.LastSyncedAtUtc.HasValue)
+                {
+                    <div class="ct-muted" style="font-size:0.78rem; margin-bottom:12px;">
+                        Last synced: <strong>@PersonalSync.LastSyncedAtUtc.Value.ToLocalTime().ToString("dd MMM, HH:mm")</strong>
+                        @if (!string.IsNullOrWhiteSpace(PersonalSync.LastSyncSummary))
+                        {
+                            <span> • @PersonalSync.LastSyncSummary</span>
+                        }
+                    </div>
+                }
+
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                    <button class="ct-btn ct-btn-soft" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="RefreshAccountAsync">
-                        <AppIcon Name="@AppIcons.Refresh" Size="16" /> @(_authBusy ? "Refreshing..." : "Refresh Status")
+                    <button class="ct-btn ct-btn-primary" disabled="@(PersonalSync.IsSyncing || _authBusy || !Connectivity.IsOnline)" @onclick="SyncNowAsync">
+                        <AppIcon Name="@AppIcons.Refresh" Size="16" /> @(PersonalSync.IsSyncing ? "Syncing..." : "Sync Now")
                     </button>
-                    <button class="ct-btn ct-btn-outline" disabled="@_authBusy" @onclick="SignOutAsync">
+                    <button class="ct-btn ct-btn-soft" disabled="@(_authBusy || PersonalSync.IsSyncing || !Connectivity.IsOnline)" @onclick="RefreshAccountAsync">
+                        @(_authBusy ? "Refreshing..." : "Refresh Tier")
+                    </button>
+                    <button class="ct-btn ct-btn-outline" disabled="@(_authBusy || PersonalSync.IsSyncing)" @onclick="SignOutAsync">
                         Sign Out
                     </button>
                 </div>
@@ -907,6 +922,7 @@
     {
         Auth.AuthStateChanged += HandleAuthOrConnectivityChanged;
         Connectivity.ConnectivityChanged += HandleAuthOrConnectivityChanged;
+        PersonalSync.SyncStateChanged += HandleAuthOrConnectivityChanged;
         _updateAvailable = AppUpdate.IsUpdateAvailable;
         await Auth.InitializeAsync();
         await ReloadAsync();
@@ -921,6 +937,7 @@
     {
         Auth.AuthStateChanged -= HandleAuthOrConnectivityChanged;
         Connectivity.ConnectivityChanged -= HandleAuthOrConnectivityChanged;
+        PersonalSync.SyncStateChanged -= HandleAuthOrConnectivityChanged;
     }
 
     private async Task ReloadAsync()
@@ -1052,6 +1069,24 @@
         finally
         {
             _authBusy = false;
+        }
+    }
+
+    private async Task SyncNowAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+        _status = null;
+        var result = await PersonalSync.SyncNowAsync();
+        if (result.Succeeded)
+        {
+            await ReloadAsync();
+            await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
+            _status = result.Message;
+        }
+        else
+        {
+            _authError = result.Message;
         }
     }
 

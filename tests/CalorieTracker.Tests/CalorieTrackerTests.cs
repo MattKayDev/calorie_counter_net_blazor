@@ -1231,4 +1231,175 @@ public class SqliteRepositoryAndLookupTests
         Assert.Contains(customFoods, f => f.Id == remoteCustomId && f.Name == "Cloud Overnight Oats");
         Assert.Contains(customFoods, f => f.Name == "Local Protein Pancakes");
     }
+
+    [Fact]
+    public async Task SupabasePersonalSync_RespectsFree14DayWindow_PreservesOlderLocalHistory_AndBackfillsOnPro()
+    {
+        using var personalEngine = new InMemoryPersonalSqliteEngine();
+        using var foodsEngine = new InMemoryFoodsSqliteEngine();
+        var personalInit = new PersonalSqliteSchemaInitializer(personalEngine);
+        var foodsInit = new FoodsSqliteSchemaInitializer(foodsEngine, personalEngine);
+
+        var profileRepo = new SqliteUserProfileRepository(personalEngine, personalInit);
+        var slotRepo = new SqliteMealSlotRepository(personalEngine, personalInit);
+        var mealRepo = new SqliteMealRepository(personalEngine, personalInit);
+        var logRepo = new SqliteFoodLogRepository(personalEngine, personalInit);
+        var bodyRepo = new SqliteBodyMeasurementRepository(personalEngine, personalInit);
+        var waterRepo = new SqliteWaterLogRepository(personalEngine, personalInit);
+        var foodRepo = new SqliteFoodItemRepository(foodsEngine, foodsInit);
+        var diary = new DiaryService(logRepo, bodyRepo, profileRepo);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var oldDate = today.AddDays(-30);
+        var userId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        var remoteEntryId = Guid.Parse("33333333-3333-3333-3333-333333333301");
+        var currentTier = "free";
+        var pushedFoodLogBodies = new List<string>();
+
+        await diary.LogQuickCaloriesAsync(today, MealSlot.BreakfastSlotId, 350, "Recent Breakfast");
+        await diary.LogQuickCaloriesAsync(oldDate, MealSlot.LunchSlotId, 600, "Old Historical Lunch");
+        await waterRepo.SaveAsync(new WaterLog { Date = today, AmountMl = 1500 });
+
+        var futureIso = DateTime.UtcNow.AddMinutes(5).ToString("O");
+        var handler = new FakeHttpHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Post && path.StartsWith("/auth/v1/token?grant_type=password", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    {
+                      "access_token": "jwt-sync-1",
+                      "refresh_token": "ref-sync-1",
+                      "expires_in": 3600,
+                      "user": { "id": "{{userId}}", "email": "sync@example.com" }
+                    }
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/user_entitlements", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent($$"""[{ "tier": "{{currentTier}}", "valid_until": null }]""", System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/user_profiles", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    [{
+                      "user_id": "{{userId}}",
+                      "daily_calorie_goal": 2350,
+                      "protein_goal_g": 150,
+                      "carbs_goal_g": 240,
+                      "fat_goal_g": 70,
+                      "saturated_fat_goal_g": 20,
+                      "sugar_goal_g": 45,
+                      "salt_goal_g": 6,
+                      "fibre_goal_g": 30,
+                      "daily_water_goal_ml": 2500,
+                      "pin_calorie_summary": true,
+                      "show_foods_in_bottom_nav": true,
+                      "updated_at_utc": "{{futureIso}}"
+                    }]
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/food_log_entries", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    [{
+                      "user_id": "{{userId}}",
+                      "id": "{{remoteEntryId}}",
+                      "date": "{{today:yyyy-MM-dd}}",
+                      "meal_slot_id": "{{MealSlot.DinnerSlotId}}",
+                      "name_snapshot": "Remote Espresso",
+                      "quantity_grams": 0,
+                      "servings": 1,
+                      "serving_label": "Quick calories",
+                      "measurement_unit": "g",
+                      "calories_kcal": 45,
+                      "is_deleted": false,
+                      "logged_at_utc": "{{futureIso}}",
+                      "updated_at_utc": "{{futureIso}}"
+                    }]
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && (
+                path.StartsWith("/rest/v1/meal_slots", StringComparison.Ordinal)
+                || path.StartsWith("/rest/v1/meals", StringComparison.Ordinal)
+                || path.StartsWith("/rest/v1/body_measurements", StringComparison.Ordinal)
+                || path.StartsWith("/rest/v1/water_logs", StringComparison.Ordinal)
+                || path.StartsWith("/rest/v1/food_items", StringComparison.Ordinal)))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("[]", System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Post && path.StartsWith("/rest/v1/food_log_entries", StringComparison.Ordinal))
+            {
+                var bodyText = req.Content?.ReadAsStringAsync().GetAwaiter().GetResult() ?? string.Empty;
+                pushedFoodLogBodies.Add(bodyText);
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+            }
+
+            if (req.Method == HttpMethod.Post && path.StartsWith("/rest/v1/", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+            }
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        });
+
+        var options = new SupabaseOptions { Url = "https://example.supabase.co", PublishableKey = "sb_publishable_test_key" };
+        var storage = new InMemoryKeyValueStorage();
+        using var http = new HttpClient(handler);
+        var auth = new SupabaseAuthService(http, options, storage);
+        var catalog = new SupabaseFoodCatalogService(http, options, auth);
+        var sync = new SupabasePersonalSyncService(
+            http, options, auth, storage,
+            profileRepo, slotRepo, mealRepo, logRepo, bodyRepo, waterRepo, foodRepo, catalog);
+
+        Assert.True((await auth.SignInAsync("sync@example.com", "secret123")).Succeeded);
+
+        // 1. Free tier sync: pulls newer profile & remote entry, pushes only recent (<=14d) local entry, preserves 30-day-old local entry!
+        var freeSync = await sync.SyncNowAsync();
+        Assert.True(freeSync.Succeeded);
+        Assert.Equal(2350, (await profileRepo.GetOrCreateAsync()).DailyCalorieGoal);
+        Assert.Contains(await logRepo.GetByDateAsync(today), e => e.Id == remoteEntryId && e.NameSnapshot == "Remote Espresso");
+        Assert.Single(pushedFoodLogBodies);
+        Assert.Contains("Recent Breakfast", pushedFoodLogBodies[0]);
+        Assert.DoesNotContain("Old Historical Lunch", pushedFoodLogBodies[0]);
+
+        // Crucial "free local forever" check: 30-day-old entry is still intact locally!
+        var oldLocal = await logRepo.GetByDateAsync(oldDate);
+        Assert.Single(oldLocal);
+        Assert.Equal("Old Historical Lunch", oldLocal[0].NameSnapshot);
+
+        // 2. Upgrade to Pro -> RefreshEntitlement + SyncNow backfills the 30-day-old local entry to cloud!
+        currentTier = "pro";
+        await auth.RefreshEntitlementAsync();
+        Assert.Equal(AccountTier.Pro, auth.CurrentTier);
+
+        pushedFoodLogBodies.Clear();
+        var proSync = await sync.SyncNowAsync();
+        Assert.True(proSync.Succeeded);
+        Assert.Single(pushedFoodLogBodies);
+        Assert.Contains("Old Historical Lunch", pushedFoodLogBodies[0]);
+    }
 }
