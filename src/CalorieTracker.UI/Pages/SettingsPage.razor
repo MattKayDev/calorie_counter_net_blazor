@@ -76,18 +76,7 @@
                     <div class="ct-menu-icon"><AppIcon Name="@AppIcons.User" Size="20" /></div>
                     <div>
                         <div class="ct-menu-title">Profile</div>
-                        <div class="ct-menu-sub">Weight goal, nutrition goals, units, and meal times</div>
-                    </div>
-                </div>
-                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
-            </button>
-
-            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.Sharing)">
-                <div class="ct-menu-left">
-                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Share" Size="20" /></div>
-                    <div>
-                        <div class="ct-menu-title">Sharing</div>
-                        <div class="ct-menu-sub">Share your diary (read-only) or view shared diaries</div>
+                        <div class="ct-menu-sub">Goals, personal details, units, meal times, and sharing</div>
                     </div>
                 </div>
                 <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
@@ -193,6 +182,17 @@
                     <div>
                         <div class="ct-menu-title">Meal Times</div>
                         <div class="ct-menu-sub">Add, reorder, or remove your daily meal slots</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.Sharing)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Share" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Sharing</div>
+                        <div class="ct-menu-sub">Share your diary (read-only) or view shared diaries</div>
                     </div>
                 </div>
                 <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
@@ -1252,6 +1252,7 @@
             or SettingsSection.NutritionGoals
             or SettingsSection.ProfileUnits
             or SettingsSection.MealSlots
+            or SettingsSection.Sharing
             ? SettingsSection.ProfileMenu
             : SettingsSection.Menu;
     }
