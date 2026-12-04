@@ -13,6 +13,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuthService, SupabaseAuthService>();
         services.AddScoped<ISupabaseFoodCatalogService, SupabaseFoodCatalogService>();
         services.AddScoped<IPersonalSyncService, SupabasePersonalSyncService>();
+        services.AddScoped<ISupabaseSharingService, SupabaseSharingService>();
         return services;
     }
 }

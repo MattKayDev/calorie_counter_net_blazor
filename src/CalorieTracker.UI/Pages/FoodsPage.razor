@@ -2,6 +2,9 @@
 @inject IFoodItemRepository FoodRepo
 @inject IFoodLookupService FoodLookup
 @inject ISupabaseFoodCatalogService CloudCatalog
+@inject ISupabaseSharingService Sharing
+@inject IAuthService Auth
+@inject IClipboardService Clipboard
 @inject IPersonalSyncService PersonalSync
 @inject IMealRepository MealRepo
 @implements IDisposable
@@ -12,10 +15,16 @@
             <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
             <div class="ct-brand">Foods &amp; Meals</div>
         </div>
-        <button class="ct-cog-btn" title="Scan barcode" aria-label="Scan barcode"
-                @onclick="() => _scannerOpen = true">
-            <AppIcon Name="@AppIcons.Barcode" Size="22" />
-        </button>
+        <div style="display:flex; align-items:center; gap:2px;">
+            <button class="ct-cog-btn" title="Import shared code" aria-label="Import shared code"
+                    @onclick="OpenImportModal">
+                <AppIcon Name="@AppIcons.Download" Size="20" />
+            </button>
+            <button class="ct-cog-btn" title="Scan barcode" aria-label="Scan barcode"
+                    @onclick="() => _scannerOpen = true">
+                <AppIcon Name="@AppIcons.Barcode" Size="22" />
+            </button>
+        </div>
     </div>
 </div>
 
@@ -155,7 +164,13 @@
                                         P @perSrv.ProteinG.ToString("0.#")g • C @perSrv.CarbsG.ToString("0.#")g • F @perSrv.FatG.ToString("0.#")g • Salt @perSrv.SaltG.ToString("0.##")g
                                     </div>
                                 </div>
-                                <button class="ct-icon-btn" title="Delete meal" @onclick="() => DeleteMealAsync(meal.Id)"><AppIcon Name="@AppIcons.Delete" Size="16" /></button>
+                                <div style="display:flex; align-items:center; gap:2px; flex-shrink:0;">
+                                    @if (Auth.IsAuthenticated)
+                                    {
+                                        <button class="ct-icon-btn" title="Share meal" aria-label="Share meal" @onclick="() => ShareMealAsync(meal)"><AppIcon Name="@AppIcons.Share" Size="16" /></button>
+                                    }
+                                    <button class="ct-icon-btn" title="Delete meal" @onclick="() => DeleteMealAsync(meal.Id)"><AppIcon Name="@AppIcons.Delete" Size="16" /></button>
+                                </div>
                             </div>
                         </div>
                     }
@@ -317,6 +332,85 @@
                      OnBarcodeScanned="HandleBarcodeScannedAsync"
                      OnClose="() => _scannerOpen = false" />
 
+<!-- Share Code Modal -->
+@if (_shareCodeModalOpen)
+{
+    <div class="ct-modal-backdrop" @onclick="() => _shareCodeModalOpen = false">
+        <div class="ct-modal" @onclick:stopPropagation="true">
+            <div class="ct-modal-head">
+                <strong>Share @_shareItemTitle</strong>
+                <button class="ct-icon-btn" @onclick="() => _shareCodeModalOpen = false"><AppIcon Name="@AppIcons.Close" Size="18" /></button>
+            </div>
+            <div class="ct-modal-body">
+                <div class="ct-muted" style="margin-bottom:10px;">
+                    Send this code to another user. They can tap the import icon in <strong>Foods &amp; Meals</strong> to save their own copy.
+                </div>
+                <div style="text-align:center; font-family:monospace; font-size:1.35rem; font-weight:800; letter-spacing:2px; padding:14px; border-radius:12px; background:var(--ct-surface-muted); margin-bottom:12px;">
+                    @_generatedShareCode
+                </div>
+                <button class="ct-btn ct-btn-primary" style="width:100%;" @onclick="CopyGeneratedShareCodeAsync">
+                    <AppIcon Name="@AppIcons.Copy" Size="16" /> @(_copiedShareCode ? "Copied!" : "Copy Code")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Import Shared Code Modal -->
+@if (_importModalOpen)
+{
+    <div class="ct-modal-backdrop" @onclick="() => _importModalOpen = false">
+        <div class="ct-modal" @onclick:stopPropagation="true">
+            <div class="ct-modal-head">
+                <strong>Import Shared Food or Meal</strong>
+                <button class="ct-icon-btn" @onclick="() => _importModalOpen = false"><AppIcon Name="@AppIcons.Close" Size="18" /></button>
+            </div>
+            <div class="ct-modal-body">
+                <div style="display:flex; gap:8px; margin-bottom:10px;">
+                    <input class="ct-input" placeholder="e.g. FOOD-AB12CD or MEAL-XY34ZW" @bind="_importCode" />
+                    <button class="ct-btn ct-btn-soft" disabled="@_importBusy" @onclick="LookupImportCodeAsync">
+                        @(_importBusy ? "..." : "Find")
+                    </button>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(_importError))
+                {
+                    <div class="ct-alert ct-alert-error" style="margin-bottom:10px;">@_importError</div>
+                }
+
+                @if (_importPreview is not null)
+                {
+                    <div class="ct-card" style="background:var(--ct-surface-muted); box-shadow:none; margin-bottom:12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                            <strong>@_importPreview.Title</strong>
+                            <span class="ct-badge ct-badge-green">@(_importPreview.ItemType == "meal" ? "Meal" : "Food")</span>
+                        </div>
+                        @if (_importPreview.Food is FoodItem pf)
+                        {
+                            <div class="ct-entry-meta">
+                                @(string.IsNullOrWhiteSpace(pf.Brand) ? "Custom food" : pf.Brand)
+                                • @pf.CaloriesPer100G.ToString("0") kcal / 100@pf.UnitLabel
+                                • P @pf.ProteinPer100G.ToString("0.#")g • C @pf.CarbsPer100G.ToString("0.#")g • F @pf.FatPer100G.ToString("0.#")g
+                            </div>
+                        }
+                        else if (_importPreview.Meal is Meal pm)
+                        {
+                            var perSrv = pm.PerServingNutrients;
+                            <div class="ct-entry-meta">
+                                @perSrv.CaloriesKcal.ToString("0") kcal / serving • @pm.DefaultServings.ToString("0.#") serving(s) • @pm.Ingredients.Count ingredients
+                            </div>
+                        }
+                    </div>
+
+                    <button class="ct-btn ct-btn-primary" style="width:100%;" disabled="@_importBusy" @onclick="ConfirmImportSharedItemAsync">
+                        @(_importPreview.ItemType == "meal" ? "Save to My Meals" : "Save to My Custom Foods")
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private int _tab;
     private string _query = string.Empty;
@@ -335,6 +429,15 @@
     private bool _foodModalOpen;
     private bool _isEditingFood;
     private bool _mealModalOpen;
+    private bool _shareCodeModalOpen;
+    private string _shareItemTitle = string.Empty;
+    private string _generatedShareCode = string.Empty;
+    private bool _copiedShareCode;
+    private bool _importModalOpen;
+    private bool _importBusy;
+    private string _importCode = string.Empty;
+    private string? _importError;
+    private SharedItemPreview? _importPreview;
     private string? _notice;
 
     private FoodItem _editFood = new();
@@ -391,6 +494,10 @@
                 </div>
             </div>
             <div style="display:flex; align-items:center; gap:2px; flex-shrink:0;">
+                @if (f.Source == FoodSource.Custom && Auth.IsAuthenticated)
+                {
+                    <button class="ct-icon-btn" title="Share custom food" aria-label="Share custom food" @onclick="() => ShareFoodAsync(f)"><AppIcon Name="@AppIcons.Share" Size="16" /></button>
+                }
                 @if (f.Source == FoodSource.Custom)
                 {
                     <button class="ct-icon-btn" title="Edit custom food" aria-label="Edit custom food" @onclick="() => OpenEditFoodModal(f)"><AppIcon Name="@AppIcons.Edit" Size="16" /></button>
@@ -662,6 +769,108 @@
         await MealRepo.SoftDeleteAsync(id);
         PersonalSync.RequestBackgroundSync();
         await ReloadAsync();
+    }
+
+    private async Task ShareFoodAsync(FoodItem food)
+    {
+        _notice = null;
+        var res = await Sharing.ShareFoodAsync(food);
+        if (res.Succeeded && !string.IsNullOrWhiteSpace(res.ShareCode))
+        {
+            _shareItemTitle = food.Name;
+            _generatedShareCode = res.ShareCode;
+            _copiedShareCode = false;
+            _shareCodeModalOpen = true;
+        }
+        else
+        {
+            _notice = res.Message;
+        }
+    }
+
+    private async Task ShareMealAsync(Meal meal)
+    {
+        _notice = null;
+        var res = await Sharing.ShareMealAsync(meal);
+        if (res.Succeeded && !string.IsNullOrWhiteSpace(res.ShareCode))
+        {
+            _shareItemTitle = meal.Name;
+            _generatedShareCode = res.ShareCode;
+            _copiedShareCode = false;
+            _shareCodeModalOpen = true;
+        }
+        else
+        {
+            _notice = res.Message;
+        }
+    }
+
+    private async Task CopyGeneratedShareCodeAsync()
+    {
+        if (await Clipboard.CopyTextAsync(_generatedShareCode))
+            _copiedShareCode = true;
+    }
+
+    private void OpenImportModal()
+    {
+        _importCode = string.Empty;
+        _importError = null;
+        _importPreview = null;
+        _importModalOpen = true;
+    }
+
+    private async Task LookupImportCodeAsync()
+    {
+        _importError = null;
+        _importPreview = null;
+        if (string.IsNullOrWhiteSpace(_importCode))
+        {
+            _importError = "Enter a share code.";
+            return;
+        }
+
+        _importBusy = true;
+        try
+        {
+            _importPreview = await Sharing.LookupSharedItemAsync(_importCode);
+            if (_importPreview is null)
+                _importError = "Share code not found. Double-check the code and your connection.";
+        }
+        finally
+        {
+            _importBusy = false;
+        }
+    }
+
+    private async Task ConfirmImportSharedItemAsync()
+    {
+        if (_importPreview is null) return;
+        _importBusy = true;
+        try
+        {
+            if (_importPreview.Food is FoodItem food)
+            {
+                var saved = await FoodRepo.UpsertAsync(food);
+                await CloudCatalog.UpsertCustomFoodAsync(saved);
+                _tab = 1;
+                _notice = $"Imported \"{saved.Name}\" into your Custom Foods.";
+            }
+            else if (_importPreview.Meal is Meal meal)
+            {
+                await MealRepo.SaveAsync(meal);
+                PersonalSync.RequestBackgroundSync();
+                _tab = 2;
+                _notice = $"Imported \"{meal.Name}\" into your Saved Meals.";
+            }
+
+            _importModalOpen = false;
+            _importPreview = null;
+            await ReloadAsync();
+        }
+        finally
+        {
+            _importBusy = false;
+        }
     }
 
     public void Dispose()

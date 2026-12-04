@@ -1,0 +1,233 @@
+@page "/shared-diary/{OwnerUserId:guid}"
+@inject ISupabaseSharingService Sharing
+@inject IAuthService Auth
+@inject NavigationManager Nav
+
+<div class="ct-diary-layout">
+    <div class="ct-topbar">
+        <div class="ct-topbar-row">
+            <div class="ct-topbar-left">
+                <button class="ct-cog-btn" title="Back to Settings" @onclick='() => Nav.NavigateTo("settings")'>
+                    <AppIcon Name="@AppIcons.ArrowLeft" Size="20" />
+                </button>
+                <div class="ct-brand">@(_ownerLabel)'s Diary</div>
+            </div>
+            <span class="ct-badge ct-badge-gray" style="background:rgba(255,255,255,0.2); color:#ffffff;">Read-only</span>
+        </div>
+
+        <div class="ct-datebar">
+            <button class="ct-datebtn" @onclick="PrevDay" aria-label="Previous day"><AppIcon Name="@AppIcons.ChevronLeft" Size="18" /></button>
+            <span style="font-weight:700; font-size:0.95rem;">@FormatDateHeading(_selectedDate)</span>
+            <button class="ct-datebtn" @onclick="NextDay" aria-label="Next day"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></button>
+        </div>
+    </div>
+
+    <div class="ct-diary-scroll" style="padding-top:12px;">
+        @if (_loading)
+        {
+            <div class="ct-card" style="text-align:center; padding:28px;">
+                <div class="ct-muted">Loading shared diary...</div>
+            </div>
+        }
+        else if (!string.IsNullOrWhiteSpace(_error) || _snapshot is null)
+        {
+            <div class="ct-card" style="text-align:center; padding:24px;">
+                <div class="ct-muted" style="margin-bottom:12px;">@(_error ?? "Could not load shared diary.")</div>
+                <button class="ct-btn ct-btn-soft" @onclick='() => Nav.NavigateTo("settings")'>Back to Settings</button>
+            </div>
+        }
+        else
+        {
+            var totals = DiaryService.SumNutrients(_snapshot.Entries);
+            var profile = _snapshot.Profile;
+
+            <div class="ct-card">
+                <div class="ct-summary-grid">
+                    <div class="ct-stat-col">
+                        <div class="ct-stat-val">@profile.DailyCalorieGoal.ToString("0")</div>
+                        <div class="ct-stat-lbl">Goal</div>
+                    </div>
+                    <CalorieRing Consumed="totals.CaloriesKcal" Goal="profile.DailyCalorieGoal" />
+                    <div class="ct-stat-col">
+                        <div class="ct-stat-val" style="color:var(--ct-green-dark)">@totals.CaloriesKcal.ToString("0")</div>
+                        <div class="ct-stat-lbl">Eaten</div>
+                    </div>
+                </div>
+
+                <div class="ct-macro-row">
+                    <div class="ct-macro-pill">
+                        <div class="ct-macro-name">Carbs</div>
+                        <div class="ct-macro-val">@totals.CarbsG.ToString("0")<span style="font-weight:400; color:var(--ct-text-muted)">/@profile.CarbsGoalG.ToString("0")g</span></div>
+                    </div>
+                    <div class="ct-macro-pill">
+                        <div class="ct-macro-name">Protein</div>
+                        <div class="ct-macro-val">@totals.ProteinG.ToString("0")<span style="font-weight:400; color:var(--ct-text-muted)">/@profile.ProteinGoalG.ToString("0")g</span></div>
+                    </div>
+                    <div class="ct-macro-pill">
+                        <div class="ct-macro-name">Fat</div>
+                        <div class="ct-macro-val">@totals.FatG.ToString("0")<span style="font-weight:400; color:var(--ct-text-muted)">/@profile.FatGoalG.ToString("0")g</span></div>
+                    </div>
+                    <div class="ct-macro-pill">
+                        <div class="ct-macro-name">Sugars</div>
+                        <div class="ct-macro-val">@totals.SugarsG.ToString("0")<span style="font-weight:400; color:var(--ct-text-muted)">/@profile.SugarGoalG.ToString("0")g</span></div>
+                    </div>
+                </div>
+            </div>
+
+            @if (_shareBodyMetrics && _snapshot.LatestBodyMeasurement is BodyMeasurement bm)
+            {
+                <div class="ct-card" style="padding:13px 16px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+                        <strong style="font-size:0.94rem;">Latest Body Metrics</strong>
+                        <span class="ct-muted" style="font-size:0.78rem;">@bm.Date.ToString("dd MMM yyyy")</span>
+                    </div>
+                    <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:0.86rem;">
+                        @if (bm.WeightKg.HasValue)
+                        {
+                            <span>Weight: <strong>@UnitConverter.FormatWeight(bm.WeightKg.Value, profile.UnitSystem)</strong></span>
+                        }
+                        @if (bm.ComputedBmi.HasValue)
+                        {
+                            <span>BMI: <strong>@bm.ComputedBmi.Value.ToString("0.0")</strong></span>
+                        }
+                        @if (bm.EffectiveBodyFatPercent.HasValue)
+                        {
+                            <span>Body Fat: <strong>@bm.EffectiveBodyFatPercent.Value.ToString("0.0")%</strong></span>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="ct-card" style="padding:13px 16px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="color:var(--ct-green);"><AppIcon Name="@AppIcons.Water" Size="17" /></span>
+                        <strong style="font-size:0.94rem;">Water</strong>
+                    </div>
+                    <span class="ct-muted">@_snapshot.WaterLog.AmountMl / @profile.DailyWaterGoalMl ml</span>
+                </div>
+                @{
+                    var waterPct = profile.DailyWaterGoalMl > 0
+                        ? Math.Clamp((double)_snapshot.WaterLog.AmountMl / profile.DailyWaterGoalMl * 100.0, 0, 100)
+                        : 0;
+                }
+                <div class="ct-bar-track" style="height:8px;">
+                    <div class="ct-bar-fill" style="width:@waterPct.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%; background:#0ea5e9;"></div>
+                </div>
+            </div>
+
+            @foreach (var slot in _snapshot.Slots.Where(s => !s.IsWaterTracker))
+            {
+                var slotEntries = _snapshot.Entries.Where(e => e.MealSlotId == slot.Id).ToList();
+                var slotKcal = slotEntries.Sum(e => e.CaloriesKcal);
+
+                <div class="ct-card ct-slot-card">
+                    <div class="ct-slot-head" style="cursor:default;">
+                        <div class="ct-slot-left">
+                            <div class="ct-slot-icon"><AppIcon Name="@slot.Icon" Size="20" /></div>
+                            <div>
+                                <div class="ct-slot-name">@slot.Name</div>
+                                <div class="ct-slot-kcal">
+                                    @(slotEntries.Count == 0 ? "Nothing logged" : $"{slotKcal:0} kcal • {slotEntries.Count} item{(slotEntries.Count == 1 ? "" : "s")}")
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (slotEntries.Count > 0)
+                    {
+                        <div class="ct-slot-entries">
+                            @foreach (var entry in slotEntries)
+                            {
+                                <div class="ct-entry-row">
+                                    <div style="flex:1; min-width:0;">
+                                        <div class="ct-entry-name">@entry.NameSnapshot</div>
+                                        <div class="ct-entry-meta">
+                                            @if (entry.IsQuickCalorieEntry)
+                                            {
+                                                <span>Quick calories</span>
+                                            }
+                                            else
+                                            {
+                                                @DiaryService.FormatEntryServing(entry) @:• P @entry.ProteinG.ToString("0")g • C @entry.CarbsG.ToString("0")g • F @entry.FatG.ToString("0")g
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="ct-entry-right">
+                                        <span class="ct-entry-kcal">@entry.CaloriesKcal.ToString("0") kcal</span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public Guid OwnerUserId { get; set; }
+
+    private DateOnly _selectedDate = DateOnly.FromDateTime(DateTime.Today);
+    private string _ownerLabel = "Shared";
+    private bool _shareBodyMetrics;
+    private bool _loading = true;
+    private string? _error;
+    private SharedDiarySnapshot? _snapshot;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitializeAsync();
+        if (!Auth.IsAuthenticated)
+        {
+            _error = "Sign in to view shared diaries.";
+            _loading = false;
+            return;
+        }
+
+        var sharedList = await Sharing.GetDiariesSharedWithMeAsync();
+        var match = sharedList.FirstOrDefault(s => s.OwnerUserId == OwnerUserId);
+        if (match is null)
+        {
+            _error = "You do not have active access to this shared diary.";
+            _loading = false;
+            return;
+        }
+
+        _ownerLabel = match.OwnerLabel;
+        _shareBodyMetrics = match.ShareBodyMetrics;
+        await LoadDayAsync();
+    }
+
+    private async Task LoadDayAsync()
+    {
+        _loading = true;
+        _error = null;
+        _snapshot = await Sharing.LoadSharedDiaryDayAsync(OwnerUserId, _selectedDate, _shareBodyMetrics);
+        if (_snapshot is null)
+            _error = "Could not load shared diary right now.";
+        _loading = false;
+    }
+
+    private async Task PrevDay()
+    {
+        _selectedDate = _selectedDate.AddDays(-1);
+        await LoadDayAsync();
+    }
+
+    private async Task NextDay()
+    {
+        _selectedDate = _selectedDate.AddDays(1);
+        await LoadDayAsync();
+    }
+
+    private static string FormatDateHeading(DateOnly d)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (d == today) return $"Today, {d:dd MMM}";
+        if (d == today.AddDays(-1)) return $"Yesterday, {d:dd MMM}";
+        if (d == today.AddDays(1)) return $"Tomorrow, {d:dd MMM}";
+        return d.ToString("ddd, dd MMM yyyy");
+    }
+}

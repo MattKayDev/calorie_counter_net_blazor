@@ -90,3 +90,25 @@ public sealed class BrowserLocalStorage : IKeyValueStorage
         }
     }
 }
+
+public sealed class BrowserClipboardService : IClipboardService
+{
+    private readonly IJSRuntime _js;
+
+    public BrowserClipboardService(IJSRuntime js)
+    {
+        _js = js;
+    }
+
+    public async Task<bool> CopyTextAsync(string text, CancellationToken ct = default)
+    {
+        try
+        {
+            return await _js.InvokeAsync<bool>("clipboardBridge.copyText", ct, text);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}

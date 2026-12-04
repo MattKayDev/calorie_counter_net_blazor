@@ -10,6 +10,8 @@
 @inject IAuthService Auth
 @inject IConnectivityService Connectivity
 @inject IPersonalSyncService PersonalSync
+@inject ISupabaseSharingService Sharing
+@inject IClipboardService Clipboard
 @inject AppLayoutState LayoutState
 @inject DiaryService Diary
 @inject NavigationManager Nav
@@ -63,6 +65,17 @@
                                 <span>Guest (Local Only) • Sign in for cloud sync</span>
                             }
                         </div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.Sharing)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Share" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Sharing</div>
+                        <div class="ct-menu-sub">Share your diary (read-only) or view shared diaries</div>
                     </div>
                 </div>
                 <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
@@ -714,6 +727,121 @@
             }
         </div>
     }
+    else if (_section == SettingsSection.Sharing)
+    {
+        @if (!Auth.IsAuthenticated)
+        {
+            <div class="ct-card">
+                <h2 class="ct-card-title" style="margin-bottom:8px;"><span style="color:var(--ct-green);"><AppIcon Name="@AppIcons.Share" Size="18" /></span> Diary Sharing</h2>
+                <div class="ct-muted" style="margin-bottom:14px;">
+                    Sign in to share read-only access to your diary with a partner or coach, or to view diaries shared with you. (Importing shared food/meal codes works without an account in <strong>Foods &amp; Meals</strong>.)
+                </div>
+                <button class="ct-btn ct-btn-primary" @onclick="() => OpenSectionAsync(SettingsSection.Account)">
+                    Go to Account
+                </button>
+            </div>
+        }
+        else
+        {
+            @if (!string.IsNullOrWhiteSpace(_shareError))
+            {
+                <div class="ct-alert ct-alert-error" style="margin-bottom:10px;">@_shareError</div>
+            }
+
+            <div class="ct-card">
+                <h2 class="ct-card-title" style="margin-bottom:6px;"><span style="color:var(--ct-green);"><AppIcon Name="@AppIcons.Share" Size="18" /></span> Share My Diary (Read-Only)</h2>
+                <div class="ct-muted" style="margin-bottom:12px;">
+                    Create a one-time invite code so someone you trust can view your daily diary without being able to edit anything.
+                </div>
+
+                <div class="ct-field">
+                    <label class="ct-label">Your Display Name</label>
+                    <input class="ct-input" placeholder="e.g. Maciek" @bind="_shareOwnerLabel" />
+                </div>
+
+                <div class="ct-field">
+                    <label class="ct-label">Include Body Metrics (weight, BMI, body fat)</label>
+                    <div class="ct-tabs">
+                        <button type="button" class="ct-tab @(!_shareIncludeBody ? "active" : "")" @onclick="() => _shareIncludeBody = false">Diary Only</button>
+                        <button type="button" class="ct-tab @(_shareIncludeBody ? "active" : "")" @onclick="() => _shareIncludeBody = true">Diary + Weight</button>
+                    </div>
+                </div>
+
+                <button class="ct-btn ct-btn-primary" style="width:100%; margin-top:4px;" disabled="@(_shareBusy || !Connectivity.IsOnline)" @onclick="CreateDiaryInviteAsync">
+                    @(_shareBusy ? "Creating invite..." : "Create Invite Code")
+                </button>
+
+                @if (_outgoingShares.Count > 0)
+                {
+                    <div class="ct-setting-divider"></div>
+                    <div style="font-weight:700; font-size:0.86rem; margin-bottom:8px;">Active &amp; Pending Invites</div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        @foreach (var s in _outgoingShares)
+                        {
+                            <div class="ct-entry-row" style="background:var(--ct-surface-muted); border-radius:12px;">
+                                <div style="flex:1; min-width:0;">
+                                    <div class="ct-entry-name" style="font-family:monospace;">
+                                        @s.InviteCode
+                                        <span class="ct-badge @(s.Status == "accepted" ? "ct-badge-green" : "ct-badge-amber")" style="margin-left:4px; font-family:inherit;">
+                                            @(s.Status == "accepted" ? "Active" : "Pending")
+                                        </span>
+                                    </div>
+                                    <div class="ct-entry-meta">
+                                        @s.OwnerLabel • @(s.ShareBodyMetrics ? "Diary + Weight" : "Diary only")
+                                    </div>
+                                </div>
+                                <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                                    @if (s.Status == "pending")
+                                    {
+                                        <button class="ct-icon-btn" title="Copy code" @onclick="() => CopyInviteCodeAsync(s.InviteCode)"><AppIcon Name="@AppIcons.Copy" Size="16" /></button>
+                                    }
+                                    <button class="ct-btn ct-btn-outline ct-btn-sm" disabled="@_shareBusy" @onclick="() => RevokeDiaryShareAsync(s.Id)">Revoke</button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="ct-card">
+                <h2 class="ct-card-title" style="margin-bottom:6px;"><span style="color:var(--ct-green);"><AppIcon Name="@AppIcons.Diary" Size="18" /></span> Diaries Shared With Me</h2>
+                <div class="ct-muted" style="margin-bottom:10px;">
+                    Enter an invite code from a friend, partner, or client to view their diary in read-only mode.
+                </div>
+
+                <div style="display:flex; gap:8px; margin-bottom:12px;">
+                    <input class="ct-input" placeholder="e.g. DIARY-AB12CD" @bind="_acceptDiaryCode" />
+                    <button class="ct-btn ct-btn-soft" disabled="@(_shareBusy || !Connectivity.IsOnline)" @onclick="AcceptDiaryInviteAsync">
+                        Accept
+                    </button>
+                </div>
+
+                @if (_incomingShares.Count == 0)
+                {
+                    <div class="ct-muted" style="text-align:center; padding:12px 0;">
+                        No shared diaries yet.
+                    </div>
+                }
+                else
+                {
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        @foreach (var s in _incomingShares)
+                        {
+                            <div class="ct-entry-row" style="background:var(--ct-surface-muted); border-radius:12px;">
+                                <div style="flex:1; min-width:0;">
+                                    <div class="ct-entry-name">@s.OwnerLabel's Diary</div>
+                                    <div class="ct-entry-meta">@(s.ShareBodyMetrics ? "Diary + Weight (Read-only)" : "Diary only (Read-only)")</div>
+                                </div>
+                                <button class="ct-btn ct-btn-primary ct-btn-sm" @onclick='() => Nav.NavigateTo($"shared-diary/{s.OwnerUserId}")'>
+                                    View
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    }
     else if (_section == SettingsSection.Updates)
     {
         <div class="ct-card">
@@ -855,6 +983,7 @@
     {
         Menu,
         Account,
+        Sharing,
         Appearance,
         GoalPlanner,
         NutritionGoals,
@@ -877,6 +1006,13 @@
     private string _authOtpCode = string.Empty;
     private string? _authError;
     private string? _authInfo;
+    private bool _shareBusy;
+    private string _shareOwnerLabel = string.Empty;
+    private bool _shareIncludeBody;
+    private string _acceptDiaryCode = string.Empty;
+    private string? _shareError;
+    private List<DiaryShareRecord> _outgoingShares = new();
+    private List<DiaryShareRecord> _incomingShares = new();
     private UserProfile _profile = new();
     private List<MealSlot> _slots = new();
     private bool _waterEnabled;
@@ -964,6 +1100,12 @@
         {
             await LoadDatabaseSizesAsync();
         }
+        else if (section == SettingsSection.Sharing && Auth.IsAuthenticated)
+        {
+            if (string.IsNullOrWhiteSpace(_shareOwnerLabel) && Auth.CurrentSession is not null)
+                _shareOwnerLabel = Auth.CurrentSession.Email.Split('@')[0];
+            await LoadSharesAsync();
+        }
     }
 
     private async Task LoadDatabaseSizesAsync()
@@ -990,6 +1132,7 @@
     private static string GetSectionTitle(SettingsSection section) => section switch
     {
         SettingsSection.Account => "Account",
+        SettingsSection.Sharing => "Sharing",
         SettingsSection.Appearance => "Appearance",
         SettingsSection.GoalPlanner => "Weight Goal",
         SettingsSection.NutritionGoals => "Nutrition Goals",
@@ -1113,6 +1256,97 @@
         finally
         {
             _authBusy = false;
+        }
+    }
+
+    private async Task LoadSharesAsync()
+    {
+        _shareError = null;
+        _outgoingShares = await Sharing.GetMyOutgoingSharesAsync();
+        _incomingShares = await Sharing.GetDiariesSharedWithMeAsync();
+    }
+
+    private async Task CreateDiaryInviteAsync()
+    {
+        _shareError = null;
+        _status = null;
+        _shareBusy = true;
+        try
+        {
+            var res = await Sharing.CreateDiaryInviteAsync(_shareOwnerLabel, _shareIncludeBody);
+            if (res.Succeeded && res.Share is not null)
+            {
+                await Clipboard.CopyTextAsync(res.Share.InviteCode);
+                _status = $"Created & copied invite code {res.Share.InviteCode}.";
+                await LoadSharesAsync();
+            }
+            else
+            {
+                _shareError = res.Message;
+            }
+        }
+        finally
+        {
+            _shareBusy = false;
+        }
+    }
+
+    private async Task CopyInviteCodeAsync(string code)
+    {
+        if (await Clipboard.CopyTextAsync(code))
+            _status = $"Copied invite code {code}.";
+    }
+
+    private async Task RevokeDiaryShareAsync(Guid shareId)
+    {
+        _shareError = null;
+        _shareBusy = true;
+        try
+        {
+            if (await Sharing.RevokeDiaryShareAsync(shareId))
+            {
+                _status = "Share access revoked.";
+                await LoadSharesAsync();
+            }
+            else
+            {
+                _shareError = "Could not revoke share right now.";
+            }
+        }
+        finally
+        {
+            _shareBusy = false;
+        }
+    }
+
+    private async Task AcceptDiaryInviteAsync()
+    {
+        _shareError = null;
+        _status = null;
+        if (string.IsNullOrWhiteSpace(_acceptDiaryCode))
+        {
+            _shareError = "Enter an invite code.";
+            return;
+        }
+
+        _shareBusy = true;
+        try
+        {
+            var res = await Sharing.AcceptDiaryInviteAsync(_acceptDiaryCode);
+            if (res.Succeeded)
+            {
+                _acceptDiaryCode = string.Empty;
+                _status = res.Message;
+                await LoadSharesAsync();
+            }
+            else
+            {
+                _shareError = res.Message;
+            }
+        }
+        finally
+        {
+            _shareBusy = false;
         }
     }
 

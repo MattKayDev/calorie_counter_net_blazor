@@ -29,6 +29,7 @@ public static class AppIcons
     public const string Refresh = "refresh";
     public const string Download = "download";
     public const string Upload = "upload";
+    public const string Share = "share";
 
     // Domain & settings sections
     public const string Water = "water";

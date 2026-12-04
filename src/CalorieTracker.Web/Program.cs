@@ -26,6 +26,7 @@ builder.Services.AddScoped<IThemeService, BrowserThemeService>();
 builder.Services.AddScoped<IAppUpdateService, BrowserAppUpdateService>();
 builder.Services.AddScoped<IConnectivityService, BrowserConnectivityService>();
 builder.Services.AddScoped<IKeyValueStorage, BrowserLocalStorage>();
+builder.Services.AddScoped<IClipboardService, BrowserClipboardService>();
 
 // Local SQLite repositories & application services
 builder.Services.AddSqliteRepositories();

@@ -1523,4 +1523,127 @@ public class SqliteRepositoryAndLookupTests
         Assert.False(synced.ShowFoodsInBottomNav);
         Assert.Equal(2100, synced.DailyCalorieGoal);
     }
+
+    [Fact]
+    public async Task SupabaseSharingService_FoodMealAndDiarySharing_WorksEndToEnd()
+    {
+        var ownerId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        var shareId = Guid.Parse("44444444-4444-4444-4444-444444444401");
+        string? storedSharedItemJson = null;
+
+        var handler = new FakeHttpHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Post && path.StartsWith("/auth/v1/token?grant_type=password", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    {
+                      "access_token": "jwt-share-1",
+                      "refresh_token": "ref-share-1",
+                      "expires_in": 3600,
+                      "user": { "id": "{{ownerId}}", "email": "owner@example.com" }
+                    }
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/user_entitlements", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""[{ "tier": "free", "valid_until": null }]""", System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Post && path.StartsWith("/rest/v1/shared_items", StringComparison.Ordinal))
+            {
+                storedSharedItemJson = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/shared_items", StringComparison.Ordinal))
+            {
+                var arr = storedSharedItemJson is null ? "[]" : $"[{storedSharedItemJson}]";
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(arr, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Post && path.StartsWith("/rest/v1/diary_shares", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+            }
+
+            if (req.Method == HttpMethod.Post && path.StartsWith("/rest/v1/rpc/accept_diary_share", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    [{
+                      "id": "{{shareId}}",
+                      "owner_user_id": "{{ownerId}}",
+                      "owner_label": "Maciek",
+                      "share_body_metrics": true,
+                      "status": "accepted"
+                    }]
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Patch && path.StartsWith("/rest/v1/diary_shares", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.NoContent);
+            }
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        });
+
+        var options = new SupabaseOptions { Url = "https://example.supabase.co", PublishableKey = "sb_publishable_test_key" };
+        using var http = new HttpClient(handler);
+        var auth = new SupabaseAuthService(http, options, new InMemoryKeyValueStorage());
+        var sharing = new SupabaseSharingService(http, options, auth);
+
+        Assert.True((await auth.SignInAsync("owner@example.com", "secret123")).Succeeded);
+
+        // 1. Share a custom food and look it back up by code
+        var food = new FoodItem
+        {
+            Name = "Homemade Granola",
+            Brand = "Kitchen",
+            MeasurementUnit = "g",
+            ServingSizeG = 50,
+            ServingDescription = "1 bowl (50g)",
+            CaloriesPer100G = 420,
+            ProteinPer100G = 12,
+            CarbsPer100G = 58,
+            FatPer100G = 14
+        };
+        var shareFood = await sharing.ShareFoodAsync(food);
+        Assert.True(shareFood.Succeeded);
+        Assert.StartsWith("FOOD-", shareFood.ShareCode);
+
+        var preview = await sharing.LookupSharedItemAsync(shareFood.ShareCode!);
+        Assert.NotNull(preview);
+        Assert.Equal("food", preview!.ItemType);
+        Assert.Equal("Homemade Granola", preview.Food!.Name);
+        Assert.Equal(420, preview.Food.CaloriesPer100G);
+        Assert.Equal(FoodSource.Custom, preview.Food.Source);
+
+        // 2. Create, accept, and revoke a read-only diary share
+        var invite = await sharing.CreateDiaryInviteAsync("Maciek", shareBodyMetrics: true);
+        Assert.True(invite.Succeeded);
+        Assert.StartsWith("DIARY-", invite.Share!.InviteCode);
+
+        var accepted = await sharing.AcceptDiaryInviteAsync(invite.Share.InviteCode);
+        Assert.True(accepted.Succeeded);
+        Assert.Equal("Maciek", accepted.Share!.OwnerLabel);
+        Assert.True(accepted.Share.ShareBodyMetrics);
+
+        Assert.True(await sharing.RevokeDiaryShareAsync(shareId));
+    }
 }
