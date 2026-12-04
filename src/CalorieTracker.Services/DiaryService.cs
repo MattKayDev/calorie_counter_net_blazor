@@ -379,7 +379,8 @@ public sealed class DiaryService
         DateOnly sourceDate,
         DateOnly targetDate,
         Guid? onlySlotId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Guid? targetSlotId = null)
     {
         var sourceEntries = await _logRepo.GetByDateAsync(sourceDate, ct);
         if (onlySlotId.HasValue)
@@ -391,7 +392,7 @@ public sealed class DiaryService
             {
                 Id = Guid.NewGuid(),
                 Date = targetDate,
-                MealSlotId = src.MealSlotId,
+                MealSlotId = targetSlotId ?? src.MealSlotId,
                 FoodItemId = src.FoodItemId,
                 MealId = src.MealId,
                 NameSnapshot = src.NameSnapshot,

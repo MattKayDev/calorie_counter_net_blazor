@@ -247,6 +247,13 @@
 
             window.addEventListener('online', notify);
             window.addEventListener('offline', notify);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    try {
+                        dotNetRef.invokeMethodAsync('OnAppResumed');
+                    } catch { }
+                }
+            });
             notify();
         }
     };

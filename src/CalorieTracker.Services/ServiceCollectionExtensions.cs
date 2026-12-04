@@ -10,6 +10,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOpenFoodFactsClient, OpenFoodFactsClient>();
         services.AddScoped<IFoodLookupService, FoodLookupService>();
         services.AddScoped<DiaryService>();
+        services.AddScoped<CsvExportService>();
         services.AddScoped<AppLayoutState>();
         services.TryAddScoped<IPwaInstallService, NoOpPwaInstallService>();
         services.AddScoped<IAuthService, SupabaseAuthService>();

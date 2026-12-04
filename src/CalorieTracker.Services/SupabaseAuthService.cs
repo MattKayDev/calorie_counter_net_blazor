@@ -10,6 +10,7 @@ public interface IConnectivityService
 {
     bool IsOnline { get; }
     event Action? ConnectivityChanged;
+    event Action? AppResumed;
     Task StartWatchingAsync();
 }
 

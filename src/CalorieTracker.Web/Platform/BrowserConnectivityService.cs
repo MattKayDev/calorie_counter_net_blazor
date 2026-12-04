@@ -11,6 +11,7 @@ public sealed class BrowserConnectivityService : IConnectivityService, IDisposab
 
     public bool IsOnline { get; private set; } = true;
     public event Action? ConnectivityChanged;
+    public event Action? AppResumed;
 
     public BrowserConnectivityService(IJSRuntime js)
     {
@@ -40,6 +41,12 @@ public sealed class BrowserConnectivityService : IConnectivityService, IDisposab
         if (IsOnline == isOnline) return;
         IsOnline = isOnline;
         ConnectivityChanged?.Invoke();
+    }
+
+    [JSInvokable]
+    public void OnAppResumed()
+    {
+        AppResumed?.Invoke();
     }
 
     public void Dispose() => _dotNetRef?.Dispose();

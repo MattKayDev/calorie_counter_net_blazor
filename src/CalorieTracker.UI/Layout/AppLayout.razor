@@ -81,6 +81,7 @@
     {
         AppUpdate.UpdateAvailableChanged += HandleUpdateAvailable;
         Connectivity.ConnectivityChanged += HandleConnectivityChanged;
+        Connectivity.AppResumed += HandleAppResumed;
         LayoutState.Changed += HandleLayoutStateChanged;
         try
         {
@@ -138,6 +139,14 @@
         InvokeAsync(StateHasChanged);
     }
 
+    private void HandleAppResumed()
+    {
+        if (Connectivity.IsOnline && Auth.IsAuthenticated)
+        {
+            PersonalSync.RequestBackgroundSync();
+        }
+    }
+
     private void HandleLayoutStateChanged()
     {
         InvokeAsync(StateHasChanged);
@@ -155,6 +164,7 @@
     {
         AppUpdate.UpdateAvailableChanged -= HandleUpdateAvailable;
         Connectivity.ConnectivityChanged -= HandleConnectivityChanged;
+        Connectivity.AppResumed -= HandleAppResumed;
         LayoutState.Changed -= HandleLayoutStateChanged;
     }
 }

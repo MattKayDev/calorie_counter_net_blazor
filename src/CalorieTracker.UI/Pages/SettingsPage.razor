@@ -4,6 +4,7 @@
 @inject IBodyMeasurementRepository BodyRepo
 @inject IMealSlotRepository SlotRepo
 @inject IDatabaseBackupService BackupService
+@inject CsvExportService CsvExport
 @inject IFileDownloadService FileDownload
 @inject IThemeService ThemeService
 @inject IAppUpdateService AppUpdate
@@ -615,6 +616,21 @@
                 Total local database storage: <strong>@UnitConverter.FormatStorageSize(_personalDbBytes.Value + _foodsDbBytes.Value)</strong>
             </div>
         }
+
+        <div class="ct-card">
+            <h2 class="ct-card-title" style="margin-bottom:6px;"><span style="color:var(--ct-green);"><AppIcon Name="@AppIcons.Download" Size="18" /></span> Export Spreadsheets (CSV)</h2>
+            <div class="ct-muted" style="margin-bottom:12px;">
+                Download your food diary or body measurements as standard <code>.csv</code> files for Excel, Google Sheets, or your coach.
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button class="ct-btn ct-btn-soft" @onclick="ExportDiaryCsvAsync">
+                    <AppIcon Name="@AppIcons.Download" Size="16" /> Export Diary (.csv)
+                </button>
+                <button class="ct-btn ct-btn-outline" @onclick="ExportBodyCsvAsync">
+                    <AppIcon Name="@AppIcons.Download" Size="16" /> Export Body Metrics (.csv)
+                </button>
+            </div>
+        </div>
     }
     else if (_section == SettingsSection.Account)
     {
@@ -659,16 +675,30 @@
                     }
                 </div>
 
-                @if (PersonalSync.LastSyncedAtUtc.HasValue)
-                {
-                    <div class="ct-muted" style="font-size:0.78rem; margin-bottom:12px;">
-                        Last synced: <strong>@PersonalSync.LastSyncedAtUtc.Value.ToLocalTime().ToString("dd MMM, HH:mm")</strong>
-                        @if (!string.IsNullOrWhiteSpace(PersonalSync.LastSyncSummary))
-                        {
-                            <span> • @PersonalSync.LastSyncSummary</span>
-                        }
-                    </div>
-                }
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+                    @if (PersonalSync.IsSyncing)
+                    {
+                        <span class="ct-badge ct-badge-blue">Syncing…</span>
+                    }
+                    else if (!Connectivity.IsOnline)
+                    {
+                        <span class="ct-badge ct-badge-amber">Offline • Changes queued locally</span>
+                    }
+                    else if (PersonalSync.LastSyncedAtUtc.HasValue)
+                    {
+                        <span class="ct-badge ct-badge-green">Synced</span>
+                    }
+                    @if (PersonalSync.LastSyncedAtUtc.HasValue)
+                    {
+                        <span class="ct-muted" style="font-size:0.78rem;">
+                            Last synced: <strong>@PersonalSync.LastSyncedAtUtc.Value.ToLocalTime().ToString("dd MMM, HH:mm")</strong>
+                            @if (!string.IsNullOrWhiteSpace(PersonalSync.LastSyncSummary))
+                            {
+                                <span> • @PersonalSync.LastSyncSummary</span>
+                            }
+                        </span>
+                    }
+                </div>
 
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                     <button class="ct-btn ct-btn-primary" disabled="@(PersonalSync.IsSyncing || _authBusy || !Connectivity.IsOnline)" @onclick="SyncNowAsync">
@@ -922,6 +952,7 @@
                                     @if (s.Status == "pending")
                                     {
                                         <button class="ct-icon-btn" title="Copy code" @onclick="() => CopyInviteCodeAsync(s.InviteCode)"><AppIcon Name="@AppIcons.Copy" Size="16" /></button>
+                                        <button class="ct-icon-btn" title="Copy invite link" @onclick="() => CopyInviteLinkAsync(s.InviteCode)"><AppIcon Name="@AppIcons.Share" Size="16" /></button>
                                     }
                                     <button class="ct-btn ct-btn-outline ct-btn-sm" disabled="@_shareBusy" @onclick="() => RevokeDiaryShareAsync(s.Id)">Revoke</button>
                                 </div>
@@ -1410,6 +1441,31 @@
         _updateAvailable = AppUpdate.IsUpdateAvailable;
         await Auth.InitializeAsync();
         await ReloadAsync();
+
+        var inviteCode = TryGetQueryParam(Nav.Uri, "invite");
+        if (!string.IsNullOrWhiteSpace(inviteCode))
+        {
+            _acceptDiaryCode = inviteCode.Trim().ToUpperInvariant();
+            await OpenSectionAsync(SettingsSection.Sharing);
+        }
+    }
+
+    private static string? TryGetQueryParam(string uri, string key)
+    {
+        var qIdx = uri.IndexOf('?');
+        if (qIdx < 0) return null;
+        var query = uri[(qIdx + 1)..];
+        var hashIdx = query.IndexOf('#');
+        if (hashIdx >= 0) query = query[..hashIdx];
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = pair.IndexOf('=');
+            if (eq <= 0) continue;
+            var k = Uri.UnescapeDataString(pair[..eq]);
+            if (string.Equals(k, key, StringComparison.OrdinalIgnoreCase))
+                return Uri.UnescapeDataString(pair[(eq + 1)..]);
+        }
+        return null;
     }
 
     private void HandleAuthOrConnectivityChanged()
@@ -1737,6 +1793,30 @@
     {
         if (await Clipboard.CopyTextAsync(code))
             _status = $"Copied invite code {code}.";
+    }
+
+    private async Task CopyInviteLinkAsync(string code)
+    {
+        var baseUri = Nav.BaseUri.TrimEnd('/');
+        var link = $"{baseUri}/settings?invite={Uri.EscapeDataString(code)}";
+        if (await Clipboard.CopyTextAsync(link))
+            _status = "Copied shareable diary invite link!";
+    }
+
+    private async Task ExportDiaryCsvAsync()
+    {
+        var bytes = await CsvExport.ExportDiaryCsvAsync();
+        var fileName = $"calorie-tracker-diary-{DateTime.Today:yyyy-MM-dd}.csv";
+        await FileDownload.DownloadBytesAsync(fileName, "text/csv;charset=utf-8", bytes);
+        _status = $"Exported {fileName}.";
+    }
+
+    private async Task ExportBodyCsvAsync()
+    {
+        var bytes = await CsvExport.ExportBodyMetricsCsvAsync();
+        var fileName = $"calorie-tracker-body-{DateTime.Today:yyyy-MM-dd}.csv";
+        await FileDownload.DownloadBytesAsync(fileName, "text/csv;charset=utf-8", bytes);
+        _status = $"Exported {fileName}.";
     }
 
     private async Task RevokeDiaryShareAsync(Guid shareId)

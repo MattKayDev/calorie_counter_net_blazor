@@ -138,39 +138,74 @@
         }
     </div>
 
+    <!-- Timeframe Selector -->
+    <div class="ct-tabs" style="grid-template-columns: repeat(4, 1fr);">
+        <button type="button" class="ct-tab @(_rangeDays == 14 ? "active" : "")" @onclick="() => SetRangeAsync(14)">14D</button>
+        <button type="button" class="ct-tab @(_rangeDays == 30 ? "active" : "")" @onclick="() => SetRangeAsync(30)">30D</button>
+        <button type="button" class="ct-tab @(_rangeDays == 90 ? "active" : "")" @onclick="() => SetRangeAsync(90)">90D</button>
+        <button type="button" class="ct-tab @(_rangeDays == 0 ? "active" : "")" @onclick="() => SetRangeAsync(0)">All</button>
+    </div>
+
     <!-- Weight Trend Line Chart -->
-    @if (_weightPoints.Count >= 2)
+    @if (_filteredWeightPoints.Count >= 2)
     {
+        var deltaKg = _filteredWeightPoints.Last().WeightKg - _filteredWeightPoints.First().WeightKg;
         <div class="ct-card">
             <div class="ct-card-header">
                 <h2 class="ct-card-title">Weight Trend</h2>
-                <span class="ct-muted">@_weightPoints.Count entries</span>
+                <span class="ct-muted">
+                    @_filteredWeightPoints.Count entries •
+                    <strong>@(deltaKg >= 0 ? "+" : "-")@UnitConverter.FormatWeight(Math.Abs(deltaKg), _profile.UnitSystem)</strong>
+                </span>
             </div>
             @RenderWeightTrendChart()
         </div>
     }
 
-    <!-- Last 14 Days Calories Bar Chart -->
+    <!-- Calories Bar Chart -->
     <div class="ct-card">
         <div class="ct-card-header">
-            <h2 class="ct-card-title">Last 14 Days Calories</h2>
-            <span class="ct-muted">Goal: @_profile.DailyCalorieGoal.ToString("0")</span>
+            <h2 class="ct-card-title">@GetCalorieChartTitle()</h2>
+            <span class="ct-muted">
+                @if (_rangeAvgKcal is double rAvg)
+                {
+                    <span>Avg: <strong>@rAvg.ToString("0")</strong> • </span>
+                }
+                Goal: @_profile.DailyCalorieGoal.ToString("0")
+            </span>
         </div>
-        <div style="display:flex; align-items:flex-end; gap:4px; height:110px; padding-top:12px;">
-            @foreach (var day in _last14Days)
-            {
-                var kcal = _calorieHistory.TryGetValue(day, out var v) ? v : 0;
-                var maxRef = Math.Max(_profile.DailyCalorieGoal * 1.2, _calorieHistory.Values.DefaultIfEmpty(1).Max());
-                var hPct = maxRef > 0 ? Math.Clamp(kcal / maxRef * 100.0, 2, 100) : 2;
-                var barColor = kcal == 0 ? "var(--ct-track)" : kcal > _profile.DailyCalorieGoal ? "#ef4444" : "var(--ct-green)";
+        @if (_calorieBars.Count == 0)
+        {
+            <div class="ct-muted" style="text-align:center; padding:18px 0;">No calorie logs in this timeframe yet.</div>
+        }
+        else
+        {
+            var maxRef = Math.Max(_profile.DailyCalorieGoal * 1.2, _calorieBars.Select(b => b.Calories).DefaultIfEmpty(1).Max());
+            <div style="display:flex; align-items:flex-end; gap:@(_calorieBars.Count > 20 ? "2px" : "4px"); height:112px; padding-top:12px;">
+                @foreach (var bar in _calorieBars)
+                {
+                    var hPct = maxRef > 0 ? Math.Clamp(bar.Calories / maxRef * 100.0, 2, 100) : 2;
+                    var barColor = bar.Calories == 0 ? "var(--ct-track)" : bar.Calories > _profile.DailyCalorieGoal ? "#ef4444" : "var(--ct-green)";
 
-                <div style="flex:1; display:flex; flex-direction:column; align-items:center; height:100%; justify-content:flex-end;"
-                     title="@day.ToString("dd MMM"): @kcal.ToString("0") kcal">
-                    <div style="width:100%; max-width:20px; height:@hPct.ToString("0", CultureInfo.InvariantCulture)%; background:@barColor; border-radius:4px 4px 0 0;"></div>
-                    <span style="font-size:0.62rem; color:var(--ct-text-muted); margin-top:4px;">@day.Day</span>
+                    <div style="flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; height:100%; justify-content:flex-end;"
+                         title="@bar.Tooltip">
+                        <div style="width:100%; max-width:22px; height:@hPct.ToString("0", CultureInfo.InvariantCulture)%; background:@barColor; border-radius:4px 4px 0 0;"></div>
+                        @if (_calorieBars.Count <= 16)
+                        {
+                            <span style="font-size:0.62rem; color:var(--ct-text-muted); margin-top:4px;">@bar.Label</span>
+                        }
+                    </div>
+                }
+            </div>
+            @if (_calorieBars.Count > 16)
+            {
+                <div style="display:flex; justify-content:space-between; font-size:0.68rem; color:var(--ct-text-muted); margin-top:4px;">
+                    <span>@_calorieBars.First().Label</span>
+                    <span>@_calorieBars[_calorieBars.Count / 2].Label</span>
+                    <span>@_calorieBars.Last().Label</span>
                 </div>
             }
-        </div>
+        }
     </div>
 
     <!-- Weight & Body Measurements History -->
@@ -280,12 +315,17 @@
 }
 
 @code {
+    private sealed record CalorieBarPoint(string Label, double Calories, string Tooltip);
+
     private UserProfile _profile = new();
     private List<BodyMeasurement> _measurements = new();
     private List<(DateOnly Date, double WeightKg)> _weightPoints = new();
+    private List<(DateOnly Date, double WeightKg)> _filteredWeightPoints = new();
     private BodyMeasurement? _latest;
     private Dictionary<DateOnly, double> _calorieHistory = new();
-    private List<DateOnly> _last14Days = new();
+    private List<CalorieBarPoint> _calorieBars = new();
+    private int _rangeDays = 14;
+    private double? _rangeAvgKcal;
 
     private double? _tdee;
     private double? _recommendedDailyKcal;
@@ -321,9 +361,10 @@
             .ToList();
 
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var start = today.AddDays(-13);
-        _last14Days = Enumerable.Range(0, 14).Select(i => start.AddDays(i)).ToList();
-        _calorieHistory = await LogRepo.GetDailyCalorieTotalsAsync(start, today);
+        var start14 = today.AddDays(-13);
+        var recent14History = await LogRepo.GetDailyCalorieTotalsAsync(start14, today);
+
+        await LoadRangeDataAsync(today);
 
         // Compute TDEE, recommended daily calories, and planned vs actual goal projections
         var height = _latest?.HeightCm ?? _profile.HeightCm;
@@ -332,7 +373,7 @@
             ? GoalWeightCalculator.CalculateRecommendedDailyCalories(_tdee.Value, _profile.WeeklyWeightChangeKg)
             : null;
 
-        var trackedDays = _calorieHistory.Values.Where(v => v > 0).ToList();
+        var trackedDays = recent14History.Values.Where(v => v > 0).ToList();
         _actualAvgKcal = trackedDays.Count > 0 ? Math.Round(trackedDays.Average(), 0) : null;
 
         if (_latest?.WeightKg is double cw && _profile.GoalWeightKg is double gw && _tdee is double tdee)
@@ -346,6 +387,98 @@
         {
             _plannedProjection = null;
             _actualProjection = null;
+        }
+    }
+
+    private async Task SetRangeAsync(int days)
+    {
+        if (_rangeDays == days) return;
+        _rangeDays = days;
+        await LoadRangeDataAsync(DateOnly.FromDateTime(DateTime.Today));
+    }
+
+    private string GetCalorieChartTitle() => _rangeDays switch
+    {
+        14 => "Last 14 Days Calories",
+        30 => "Last 30 Days Calories",
+        90 => "Last 90 Days (Weekly Avg)",
+        _ => "All-Time (Weekly Avg)"
+    };
+
+    private async Task LoadRangeDataAsync(DateOnly today)
+    {
+        var startDate = _rangeDays > 0
+            ? today.AddDays(-(_rangeDays - 1))
+            : new DateOnly(2020, 1, 1);
+
+        _filteredWeightPoints = _rangeDays > 0
+            ? _weightPoints.Where(p => p.Date >= startDate).ToList()
+            : _weightPoints.ToList();
+
+        _calorieHistory = await LogRepo.GetDailyCalorieTotalsAsync(startDate, today);
+
+        var tracked = _calorieHistory.Values.Where(v => v > 0).ToList();
+        _rangeAvgKcal = tracked.Count > 0 ? Math.Round(tracked.Average(), 0) : null;
+
+        if (_rangeDays == 14)
+        {
+            _calorieBars = Enumerable.Range(0, 14)
+                .Select(i => startDate.AddDays(i))
+                .Select(d =>
+                {
+                    var kcal = _calorieHistory.TryGetValue(d, out var v) ? v : 0;
+                    return new CalorieBarPoint(d.Day.ToString(CultureInfo.InvariantCulture), kcal, $"{d:dd MMM}: {kcal:0} kcal");
+                })
+                .ToList();
+        }
+        else if (_rangeDays == 30)
+        {
+            _calorieBars = Enumerable.Range(0, 30)
+                .Select(i => startDate.AddDays(i))
+                .Select(d =>
+                {
+                    var kcal = _calorieHistory.TryGetValue(d, out var v) ? v : 0;
+                    return new CalorieBarPoint(d.ToString("dd MMM"), kcal, $"{d:dd MMM}: {kcal:0} kcal");
+                })
+                .ToList();
+        }
+        else
+        {
+            // Group into weekly average bars (Mon-Sun) for 90D and All-Time
+            var effectiveStart = _rangeDays == 90
+                ? startDate
+                : (_calorieHistory.Keys.Count > 0 ? _calorieHistory.Keys.Min() : today.AddDays(-83));
+
+            // Align to Monday
+            var offsetToMonday = ((int)effectiveStart.DayOfWeek + 6) % 7;
+            var weekStart = effectiveStart.AddDays(-offsetToMonday);
+
+            var bars = new List<CalorieBarPoint>();
+            while (weekStart <= today)
+            {
+                var weekEnd = weekStart.AddDays(6);
+                if (weekEnd > today) weekEnd = today;
+
+                var weekVals = new List<double>();
+                for (var d = weekStart; d <= weekEnd; d = d.AddDays(1))
+                {
+                    if (_calorieHistory.TryGetValue(d, out var v) && v > 0)
+                        weekVals.Add(v);
+                }
+
+                var avg = weekVals.Count > 0 ? Math.Round(weekVals.Average(), 0) : 0;
+                bars.Add(new CalorieBarPoint(
+                    weekStart.ToString("dd MMM"),
+                    avg,
+                    $"Week of {weekStart:dd MMM}: {(avg > 0 ? $"{avg:0} kcal/day avg ({weekVals.Count}d)" : "No logs")}"));
+                weekStart = weekStart.AddDays(7);
+            }
+
+            // Cap All-Time display at most recent 24 weeks if very long
+            if (bars.Count > 24)
+                bars = bars.Skip(bars.Count - 24).ToList();
+
+            _calorieBars = bars;
         }
     }
 
@@ -373,16 +506,16 @@
         const double padX = 16;
         const double padY = 16;
 
-        var allVals = _weightPoints.Select(p => p.WeightKg).ToList();
+        var allVals = _filteredWeightPoints.Select(p => p.WeightKg).ToList();
         if (_profile.GoalWeightKg is double gw) allVals.Add(gw);
         var minW = allVals.Min() - 1.0;
         var maxW = allVals.Max() + 1.0;
         var span = Math.Max(0.5, maxW - minW);
 
-        double MapX(int idx) => padX + (width - 2 * padX) * idx / Math.Max(1, _weightPoints.Count - 1);
+        double MapX(int idx) => padX + (width - 2 * padX) * idx / Math.Max(1, _filteredWeightPoints.Count - 1);
         double MapY(double w) => height - padY - (height - 2 * padY) * ((w - minW) / span);
 
-        var pointsStr = string.Join(" ", _weightPoints.Select((p, i) =>
+        var pointsStr = string.Join(" ", _filteredWeightPoints.Select((p, i) =>
             $"{MapX(i).ToString("0.0", CultureInfo.InvariantCulture)},{MapY(p.WeightKg).ToString("0.0", CultureInfo.InvariantCulture)}"));
 
         <svg viewBox="0 0 320 130" style="width:100%; height:130px; overflow:visible;">
@@ -394,16 +527,16 @@
                 @:<text x="@(width - padX)" y="@(MapY(goalW) - 4)" text-anchor="end" font-size="9" fill="#16a34a">Goal</text>
             }
             <polyline fill="none" stroke="var(--ct-green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="@pointsStr" />
-            @for (var i = 0; i < _weightPoints.Count; i++)
+            @for (var i = 0; i < _filteredWeightPoints.Count; i++)
             {
                 var cx = MapX(i).ToString("0.0", CultureInfo.InvariantCulture);
-                var cy = MapY(_weightPoints[i].WeightKg).ToString("0.0", CultureInfo.InvariantCulture);
+                var cy = MapY(_filteredWeightPoints[i].WeightKg).ToString("0.0", CultureInfo.InvariantCulture);
                 <circle cx="@cx" cy="@cy" r="3.5" fill="var(--ct-green)" />
             }
         </svg>
         <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:var(--ct-text-muted); margin-top:2px;">
-            <span>@_weightPoints.First().Date.ToString("dd MMM") (@UnitConverter.FormatWeight(_weightPoints.First().WeightKg, _profile.UnitSystem))</span>
-            <span>@_weightPoints.Last().Date.ToString("dd MMM") (@UnitConverter.FormatWeight(_weightPoints.Last().WeightKg, _profile.UnitSystem))</span>
+            <span>@_filteredWeightPoints.First().Date.ToString("dd MMM") (@UnitConverter.FormatWeight(_filteredWeightPoints.First().WeightKg, _profile.UnitSystem))</span>
+            <span>@_filteredWeightPoints.Last().Date.ToString("dd MMM") (@UnitConverter.FormatWeight(_filteredWeightPoints.Last().WeightKg, _profile.UnitSystem))</span>
         </div>
     };
 

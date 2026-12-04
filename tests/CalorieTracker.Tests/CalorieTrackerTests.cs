@@ -1819,4 +1819,68 @@ public class SqliteRepositoryAndLookupTests
         Assert.Contains("ambiguous", submittedReportBody);
         Assert.Contains(AppInfo.Version, submittedReportBody);
     }
+
+    [Fact]
+    public async Task CopySingleMealSlot_CopiesOnlySelectedSlotToTargetDateAndSlot()
+    {
+        using var personalEngine = new InMemoryPersonalSqliteEngine();
+        var personalInit = new PersonalSqliteSchemaInitializer(personalEngine);
+        var profileRepo = new SqliteUserProfileRepository(personalEngine, personalInit);
+        var slotRepo = new SqliteMealSlotRepository(personalEngine, personalInit);
+        var logRepo = new SqliteFoodLogRepository(personalEngine, personalInit);
+        var bodyRepo = new SqliteBodyMeasurementRepository(personalEngine, personalInit);
+        var diary = new DiaryService(logRepo, bodyRepo, profileRepo);
+
+        var foodSlots = (await slotRepo.GetAllAsync()).Where(s => !s.IsWaterTracker).ToList();
+        var breakfast = foodSlots[0];
+        var lunch = foodSlots[1];
+        var day1 = new DateOnly(2026, 12, 1);
+        var day2 = new DateOnly(2026, 12, 2);
+
+        await diary.LogQuickCaloriesAsync(day1, breakfast.Id, 320, "Oatmeal");
+        await diary.LogQuickCaloriesAsync(day1, lunch.Id, 600, "Chicken Wrap");
+
+        var copied = await diary.CopyEntriesFromDateAsync(day1, day2, onlySlotId: breakfast.Id, targetSlotId: lunch.Id);
+        Assert.Equal(1, copied);
+
+        var day2Entries = await logRepo.GetByDateAsync(day2);
+        Assert.Single(day2Entries);
+        Assert.Equal("Oatmeal", day2Entries[0].NameSnapshot);
+        Assert.Equal(lunch.Id, day2Entries[0].MealSlotId);
+        Assert.Equal(320, day2Entries[0].CaloriesKcal);
+    }
+
+    [Fact]
+    public async Task CsvExportService_ExportsEscapedDiaryAndBodyMetricsCsv()
+    {
+        using var personalEngine = new InMemoryPersonalSqliteEngine();
+        var personalInit = new PersonalSqliteSchemaInitializer(personalEngine);
+        var profileRepo = new SqliteUserProfileRepository(personalEngine, personalInit);
+        var slotRepo = new SqliteMealSlotRepository(personalEngine, personalInit);
+        var logRepo = new SqliteFoodLogRepository(personalEngine, personalInit);
+        var bodyRepo = new SqliteBodyMeasurementRepository(personalEngine, personalInit);
+        var diary = new DiaryService(logRepo, bodyRepo, profileRepo);
+        var csv = new CsvExportService(logRepo, slotRepo, bodyRepo);
+
+        var breakfast = (await slotRepo.GetAllAsync()).First(s => !s.IsWaterTracker);
+        await diary.LogQuickCaloriesAsync(new DateOnly(2026, 12, 3), breakfast.Id, 450, "Toast, Eggs & \"Jam\"");
+        await diary.SaveBodyMeasurementAsync(new BodyMeasurement
+        {
+            Date = new DateOnly(2026, 12, 3),
+            WeightKg = 78.4,
+            HeightCm = 180,
+            Notes = "Morning, fasted"
+        });
+
+        var diaryCsv = System.Text.Encoding.UTF8.GetString(await csv.ExportDiaryCsvAsync());
+        Assert.Contains("Date,Meal,Item,Brand,Quantity,Unit,Servings,CaloriesKcal", diaryCsv);
+        Assert.Contains("2026-12-03", diaryCsv);
+        Assert.Contains("\"Toast, Eggs & \"\"Jam\"\"\"", diaryCsv);
+        Assert.Contains("450", diaryCsv);
+
+        var bodyCsv = System.Text.Encoding.UTF8.GetString(await csv.ExportBodyMetricsCsvAsync());
+        Assert.Contains("Date,WeightKg,HeightCm,NeckCm,WaistCm,HipCm,ManualBodyFatPercent,ComputedBodyFatPercent,ComputedBmi,Notes", bodyCsv);
+        Assert.Contains("2026-12-03,78.4,180", bodyCsv);
+        Assert.Contains("\"Morning, fasted\"", bodyCsv);
+    }
 }

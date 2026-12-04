@@ -99,7 +99,17 @@ else
                                 </div>
                             </div>
                         </div>
-                        <span class="ct-slot-plus" aria-hidden="true">+</span>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            @if (slotEntries.Count > 0)
+                            {
+                                <button type="button" class="ct-icon-btn" title="Copy @slot.Name" aria-label="Copy @slot.Name"
+                                        @onclick:stopPropagation="true"
+                                        @onclick="() => OpenCopyMealModal(slot)">
+                                    <AppIcon Name="@AppIcons.Copy" Size="16" />
+                                </button>
+                            }
+                            <span class="ct-slot-plus" aria-hidden="true">+</span>
+                        </div>
                     </div>
 
                     @if (slotEntries.Count > 0)
@@ -329,6 +339,50 @@ else
                OnDateSelected="OnDatePickedAsync"
                OnClose="() => _calendarOpen = false" />
 
+@if (_copyMealSlot is not null)
+{
+    var todayDate = DateOnly.FromDateTime(DateTime.Today);
+    var tomorrowDate = todayDate.AddDays(1);
+    <div class="ct-modal-backdrop" @onclick="() => _copyMealSlot = null">
+        <div class="ct-modal" @onclick:stopPropagation="true">
+            <div class="ct-modal-head">
+                <strong>Copy @_copyMealSlot.Name</strong>
+                <button class="ct-icon-btn" @onclick="() => _copyMealSlot = null"><AppIcon Name="@AppIcons.Close" Size="18" /></button>
+            </div>
+            <div class="ct-modal-body">
+                <div class="ct-muted" style="margin-bottom:10px;">
+                    Copy all items from <strong>@_copyMealSlot.Name</strong> (@_selectedDate.ToString("dd MMM")) to another day or meal time.
+                </div>
+
+                <div class="ct-field">
+                    <label class="ct-label">Target Date</label>
+                    <div style="display:flex; gap:6px; margin-bottom:8px;">
+                        <button type="button" class="ct-btn ct-btn-sm @(_copyTargetDate == todayDate ? "ct-btn-soft" : "ct-btn-outline")" style="flex:1;" @onclick="() => _copyTargetDate = todayDate">Today</button>
+                        <button type="button" class="ct-btn ct-btn-sm @(_copyTargetDate == tomorrowDate ? "ct-btn-soft" : "ct-btn-outline")" style="flex:1;" @onclick="() => _copyTargetDate = tomorrowDate">Tomorrow</button>
+                    </div>
+                    <input class="ct-input" type="date"
+                           value="@_copyTargetDate.ToString("yyyy-MM-dd")"
+                           @onchange="OnCopyTargetDateChanged" />
+                </div>
+
+                <div class="ct-field">
+                    <label class="ct-label">Target Meal Time</label>
+                    <select class="ct-input" @bind="_copyTargetSlotId">
+                        @foreach (var s in FoodSlots)
+                        {
+                            <option value="@s.Id">@s.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <button class="ct-btn ct-btn-primary" style="width:100%; margin-top:8px;" @onclick="ConfirmCopyMealAsync">
+                    <AppIcon Name="@AppIcons.Copy" Size="15" /> Copy Meal
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private DateOnly _selectedDate = DateOnly.FromDateTime(DateTime.Today);
     private UserProfile _profile = new();
@@ -355,6 +409,10 @@ else
     private Guid _editSlotId;
     private DateOnly _editDate;
     private bool _isDuplicateMode;
+
+    private MealSlot? _copyMealSlot;
+    private DateOnly _copyTargetDate = DateOnly.FromDateTime(DateTime.Today);
+    private Guid _copyTargetSlotId;
 
     protected override async Task OnInitializedAsync()
     {
@@ -553,6 +611,36 @@ else
     {
         await LogRepo.SoftDeleteAsync(id);
         PersonalSync.RequestBackgroundSync();
+        await LoadDayAsync();
+    }
+
+    private void OpenCopyMealModal(MealSlot slot)
+    {
+        _copyMealSlot = slot;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        _copyTargetDate = _selectedDate == today ? today.AddDays(1) : today;
+        _copyTargetSlotId = slot.Id;
+    }
+
+    private void OnCopyTargetDateChanged(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var d))
+            _copyTargetDate = d;
+    }
+
+    private async Task ConfirmCopyMealAsync()
+    {
+        if (_copyMealSlot is null) return;
+        var slotName = _copyMealSlot.Name;
+        var count = await Diary.CopyEntriesFromDateAsync(
+            _selectedDate,
+            _copyTargetDate,
+            onlySlotId: _copyMealSlot.Id,
+            targetSlotId: _copyTargetSlotId);
+        _copyMealSlot = null;
+        _toast = count > 0
+            ? $"Copied {count} item(s) from {slotName} to {_copyTargetDate:dd MMM}."
+            : $"No entries found in {slotName} to copy.";
         await LoadDayAsync();
     }
 

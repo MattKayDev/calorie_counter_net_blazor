@@ -7,6 +7,7 @@
 @inject IClipboardService Clipboard
 @inject IPersonalSyncService PersonalSync
 @inject IMealRepository MealRepo
+@inject NavigationManager Nav
 @implements IDisposable
 
 <div class="ct-topbar">
@@ -348,9 +349,14 @@
                 <div style="text-align:center; font-family:monospace; font-size:1.35rem; font-weight:800; letter-spacing:2px; padding:14px; border-radius:12px; background:var(--ct-surface-muted); margin-bottom:12px;">
                     @_generatedShareCode
                 </div>
-                <button class="ct-btn ct-btn-primary" style="width:100%;" @onclick="CopyGeneratedShareCodeAsync">
-                    <AppIcon Name="@AppIcons.Copy" Size="16" /> @(_copiedShareCode ? "Copied!" : "Copy Code")
-                </button>
+                <div style="display:flex; gap:8px;">
+                    <button class="ct-btn ct-btn-primary" style="flex:1;" @onclick="CopyGeneratedShareCodeAsync">
+                        <AppIcon Name="@AppIcons.Copy" Size="16" /> @(_copiedShareCode ? "Copied!" : "Copy Code")
+                    </button>
+                    <button class="ct-btn ct-btn-soft" style="flex:1;" @onclick="CopyGeneratedShareLinkAsync">
+                        <AppIcon Name="@AppIcons.Share" Size="16" /> @(_copiedShareLink ? "Link Copied!" : "Copy Link")
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -433,6 +439,7 @@
     private string _shareItemTitle = string.Empty;
     private string _generatedShareCode = string.Empty;
     private bool _copiedShareCode;
+    private bool _copiedShareLink;
     private bool _importModalOpen;
     private bool _importBusy;
     private string _importCode = string.Empty;
@@ -449,6 +456,41 @@
     protected override async Task OnInitializedAsync()
     {
         await ReloadAsync();
+        var importCode = TryGetQueryParam(Nav.Uri, "import");
+        if (!string.IsNullOrWhiteSpace(importCode))
+        {
+            _importCode = importCode.Trim().ToUpperInvariant();
+            _importError = null;
+            _importPreview = null;
+            _importModalOpen = true;
+            await LookupImportCodeAsync();
+        }
+    }
+
+    private static string? TryGetQueryParam(string uri, string key)
+    {
+        var qIdx = uri.IndexOf('?');
+        if (qIdx < 0) return null;
+        var query = uri[(qIdx + 1)..];
+        var hashIdx = query.IndexOf('#');
+        if (hashIdx >= 0) query = query[..hashIdx];
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = pair.IndexOf('=');
+            if (eq <= 0) continue;
+            var k = Uri.UnescapeDataString(pair[..eq]);
+            if (string.Equals(k, key, StringComparison.OrdinalIgnoreCase))
+                return Uri.UnescapeDataString(pair[(eq + 1)..]);
+        }
+        return null;
+    }
+
+    private async Task CopyGeneratedShareLinkAsync()
+    {
+        var baseUri = Nav.BaseUri.TrimEnd('/');
+        var link = $"{baseUri}/foods?import={Uri.EscapeDataString(_generatedShareCode)}";
+        if (await Clipboard.CopyTextAsync(link))
+            _copiedShareLink = true;
     }
 
     private void SelectTab(int tab)
