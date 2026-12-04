@@ -25,10 +25,12 @@ public sealed class SupabaseOptions
 {
     public string Url { get; set; } = string.Empty;
     public string PublishableKey { get; set; } = string.Empty;
+    public string VapidPublicKey { get; set; } = string.Empty;
 
     public string BaseUrl => Url.Trim().TrimEnd('/');
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(Url) && !string.IsNullOrWhiteSpace(PublishableKey);
+    public bool HasWebPushVapidKey => !string.IsNullOrWhiteSpace(VapidPublicKey);
 }
 
 public enum AccountTier

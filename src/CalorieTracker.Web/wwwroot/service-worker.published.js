@@ -58,3 +58,38 @@ async function onFetch(event) {
 
     return cachedResponse || fetch(event.request);
 }
+
+self.addEventListener('push', event => {
+    let title = 'Calorie Tracker';
+    let body = "Don't forget to log today's meals!";
+    try {
+        if (event.data) {
+            const payload = event.data.json();
+            if (payload.title) title = payload.title;
+            if (payload.body) body = payload.body;
+        }
+    } catch {
+        if (event.data) body = event.data.text();
+    }
+
+    event.waitUntil(
+        self.registration.showNotification(title, {
+            body,
+            icon: 'icon-192.png',
+            badge: 'favicon.png',
+            tag: 'ct-daily-reminder'
+        })
+    );
+});
+
+self.addEventListener('notificationclick', event => {
+    event.notification.close();
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+            for (const client of clientList) {
+                if ('focus' in client) return client.focus();
+            }
+            if (self.clients.openWindow) return self.clients.openWindow(self.registration.scope || './');
+        })
+    );
+});

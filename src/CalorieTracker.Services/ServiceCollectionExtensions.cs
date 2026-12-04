@@ -13,6 +13,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CsvExportService>();
         services.AddScoped<AppLayoutState>();
         services.TryAddScoped<IPwaInstallService, NoOpPwaInstallService>();
+        services.TryAddScoped<INotificationBridge, NoOpNotificationBridge>();
+        services.AddScoped<ReminderNotificationService>();
         services.AddScoped<IAuthService, SupabaseAuthService>();
         services.AddScoped<IErrorLogService, SupabaseErrorLogService>();
         services.AddScoped<ISupabaseFoodCatalogService, SupabaseFoodCatalogService>();

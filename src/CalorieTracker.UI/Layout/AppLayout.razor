@@ -6,6 +6,10 @@
 @inject IAuthService Auth
 @inject IPersonalSyncService PersonalSync
 @inject IPwaInstallService PwaInstall
+@inject ReminderNotificationService Reminders
+@inject IKeyValueStorage KeyValueStorage
+@inject IFoodLogRepository LogRepo
+@inject IBodyMeasurementRepository BodyRepo
 @inject AppLayoutState LayoutState
 @implements IDisposable
 
@@ -73,9 +77,13 @@
     </nav>
 </div>
 
+<OnboardingModal IsOpen="_showOnboarding" OnCompleted="CompleteOnboardingAsync" />
+
 @code {
+    private const string OnboardingDoneKey = "ct.onboarding.completed.v1";
     private bool _updateDismissed;
     private bool _showIosInstallBanner;
+    private bool _showOnboarding;
 
     protected override async Task OnInitializedAsync()
     {
@@ -111,6 +119,47 @@
                 await RefreshThemeFromProfileAsync();
             }
         }
+
+        await CheckFirstRunOnboardingAsync();
+        await Reminders.CheckLocalReminderIfDueAsync();
+    }
+
+    private async Task CheckFirstRunOnboardingAsync()
+    {
+        try
+        {
+            var done = await KeyValueStorage.GetAsync(OnboardingDoneKey);
+            if (string.Equals(done, "1", StringComparison.Ordinal))
+                return;
+
+            if (Auth.IsAuthenticated)
+            {
+                await KeyValueStorage.SetAsync(OnboardingDoneKey, "1");
+                return;
+            }
+
+            var logs = await LogRepo.GetAllForSyncAsync(null);
+            var body = await BodyRepo.GetAllAsync();
+            if (logs.Any(l => !l.IsDeleted) || body.Count > 0)
+            {
+                await KeyValueStorage.SetAsync(OnboardingDoneKey, "1");
+                return;
+            }
+
+            _showOnboarding = true;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            // ignore onboarding check errors
+        }
+    }
+
+    private async Task CompleteOnboardingAsync()
+    {
+        _showOnboarding = false;
+        await KeyValueStorage.SetAsync(OnboardingDoneKey, "1");
+        await RefreshThemeFromProfileAsync();
     }
 
     private async Task RefreshThemeFromProfileAsync()
@@ -145,6 +194,7 @@
         {
             PersonalSync.RequestBackgroundSync();
         }
+        _ = Reminders.CheckLocalReminderIfDueAsync();
     }
 
     private void HandleLayoutStateChanged()

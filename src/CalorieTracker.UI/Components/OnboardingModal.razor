@@ -1,0 +1,176 @@
+@using System.Globalization
+@inject IUserProfileRepository ProfileRepo
+@inject NavigationManager Nav
+
+@if (IsOpen)
+{
+    <div class="ct-modal-backdrop">
+        <div class="ct-modal" @onclick:stopPropagation="true">
+            <div class="ct-modal-head">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <strong>Welcome to Calorie Tracker</strong>
+                    <span class="ct-badge ct-badge-gray">Step @(_step + 1) of 3</span>
+                </div>
+                <button type="button" class="ct-link-btn" style="font-size:0.82rem;" @onclick="SkipAsync">Skip</button>
+            </div>
+
+            <div class="ct-modal-body">
+                @if (_step == 0)
+                {
+                    <div style="font-weight:700; font-size:0.96rem; margin-bottom:4px;">Choose Your Units</div>
+                    <div class="ct-muted" style="margin-bottom:12px;">
+                        You can change this anytime in Settings → Profile.
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <button type="button" class="ct-menu-row" style="border-radius:12px; border:2px solid @(_unitSystem == UnitSystem.Metric ? "var(--ct-green)" : "var(--ct-border)"); background:@(_unitSystem == UnitSystem.Metric ? "var(--ct-green-light)" : "var(--ct-surface-muted)");"
+                                @onclick="() => _unitSystem = UnitSystem.Metric">
+                            <div class="ct-menu-left">
+                                <div>
+                                    <div class="ct-menu-title">Metric</div>
+                                    <div class="ct-menu-sub">Kilograms (kg), centimetres (cm), grams (g), ml</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button type="button" class="ct-menu-row" style="border-radius:12px; border:2px solid @(_unitSystem == UnitSystem.UkImperial ? "var(--ct-green)" : "var(--ct-border)"); background:@(_unitSystem == UnitSystem.UkImperial ? "var(--ct-green-light)" : "var(--ct-surface-muted)");"
+                                @onclick="() => _unitSystem = UnitSystem.UkImperial">
+                            <div class="ct-menu-left">
+                                <div>
+                                    <div class="ct-menu-title">Imperial (UK)</div>
+                                    <div class="ct-menu-sub">Stone &amp; pounds (st/lb), feet &amp; inches</div>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button type="button" class="ct-menu-row" style="border-radius:12px; border:2px solid @(_unitSystem == UnitSystem.UsImperial ? "var(--ct-green)" : "var(--ct-border)"); background:@(_unitSystem == UnitSystem.UsImperial ? "var(--ct-green-light)" : "var(--ct-surface-muted)");"
+                                @onclick="() => _unitSystem = UnitSystem.UsImperial">
+                            <div class="ct-menu-left">
+                                <div>
+                                    <div class="ct-menu-title">Imperial (US)</div>
+                                    <div class="ct-menu-sub">Pounds (lbs), feet &amp; inches</div>
+                                </div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <button type="button" class="ct-btn ct-btn-primary" style="width:100%; margin-top:14px;" @onclick="() => _step = 1">
+                        Next
+                    </button>
+                }
+                else if (_step == 1)
+                {
+                    <div style="font-weight:700; font-size:0.96rem; margin-bottom:4px;">Daily Calorie &amp; Water Goal</div>
+                    <div class="ct-muted" style="margin-bottom:12px;">
+                        Pick a quick starting target — you can fine-tune macros or use the Weight Goal Planner later.
+                    </div>
+
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                        @foreach (var preset in new[] { 1600, 1800, 2000, 2200, 2500 })
+                        {
+                            var isSelected = Math.Abs(ParsePositive(_calorieGoalText, 2000) - preset) < 1;
+                            <button type="button"
+                                    class="ct-btn ct-btn-sm @(isSelected ? "ct-btn-soft" : "ct-btn-outline")"
+                                    style="flex:1; min-width:56px;"
+                                    @onclick="() => _calorieGoalText = preset.ToString(CultureInfo.InvariantCulture)">
+                                @preset
+                            </button>
+                        }
+                    </div>
+
+                    <div class="ct-field">
+                        <label class="ct-label">Daily Calorie Goal (kcal)</label>
+                        <input class="ct-input" type="number" inputmode="decimal" min="800" max="8000"
+                               value="@_calorieGoalText"
+                               @oninput="e => _calorieGoalText = e.Value?.ToString() ?? string.Empty" />
+                    </div>
+
+                    <div class="ct-field">
+                        <label class="ct-label">Daily Water Goal (ml)</label>
+                        <input class="ct-input" type="number" inputmode="numeric" min="500" max="10000" step="250"
+                               value="@_waterGoalText"
+                               @oninput="e => _waterGoalText = e.Value?.ToString() ?? string.Empty" />
+                    </div>
+
+                    <div style="display:flex; gap:8px; margin-top:14px;">
+                        <button type="button" class="ct-btn ct-btn-outline" @onclick="() => _step = 0">Back</button>
+                        <button type="button" class="ct-btn ct-btn-primary" style="flex:1;" @onclick="() => _step = 2">Next</button>
+                    </div>
+                }
+                else
+                {
+                    <div style="font-weight:700; font-size:0.96rem; margin-bottom:4px;">Ready to Track</div>
+                    <div class="ct-muted" style="margin-bottom:14px; line-height:1.45;">
+                        Your diary is stored privately on this device and works 100% offline. You can also sign in with a free account anytime to sync across devices.
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <button type="button" class="ct-btn ct-btn-primary" style="width:100%;" disabled="@_saving" @onclick="FinishAsGuestAsync">
+                            @(_saving ? "Saving..." : "Start Tracking as Guest")
+                        </button>
+                        <button type="button" class="ct-btn ct-btn-soft" style="width:100%;" disabled="@_saving" @onclick="FinishAndSignInAsync">
+                            <AppIcon Name="@AppIcons.Cloud" Size="16" /> Sign In / Create Free Account
+                        </button>
+                        <button type="button" class="ct-btn ct-btn-outline" style="width:100%;" disabled="@_saving" @onclick="() => _step = 1">
+                            Back
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnCompleted { get; set; }
+
+    private int _step;
+    private UnitSystem _unitSystem = UnitSystem.Metric;
+    private string _calorieGoalText = "2000";
+    private string _waterGoalText = "2000";
+    private bool _saving;
+
+    private async Task SkipAsync()
+    {
+        await OnCompleted.InvokeAsync();
+    }
+
+    private async Task FinishAsGuestAsync()
+    {
+        await SaveSelectionsAsync();
+        await OnCompleted.InvokeAsync();
+    }
+
+    private async Task FinishAndSignInAsync()
+    {
+        await SaveSelectionsAsync();
+        await OnCompleted.InvokeAsync();
+        Nav.NavigateTo("settings?section=account");
+    }
+
+    private async Task SaveSelectionsAsync()
+    {
+        _saving = true;
+        try
+        {
+            var profile = await ProfileRepo.GetOrCreateAsync();
+            profile.UnitSystem = _unitSystem;
+            profile.DailyCalorieGoal = Math.Clamp(ParsePositive(_calorieGoalText, 2000), 800, 8000);
+            profile.DailyWaterGoalMl = (int)Math.Clamp(ParsePositive(_waterGoalText, 2000), 500, 10000);
+            await ProfileRepo.SaveAsync(profile);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static double ParsePositive(string text, double fallback)
+    {
+        var normalized = (text ?? string.Empty).Trim().Replace(',', '.');
+        return double.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out var val) && val > 0
+            ? val
+            : fallback;
+    }
+}

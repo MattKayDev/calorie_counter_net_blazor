@@ -314,4 +314,115 @@
             }
         }
     };
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) {
+            outputArray[i] = rawData.charCodeAt(i);
+        }
+        return outputArray;
+    }
+
+    function arrayBufferToBase64Url(buffer) {
+        if (!buffer) return '';
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.byteLength; i++) {
+            binary += String.fromCharCode(bytes[i]);
+        }
+        return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    window.notificationBridge = {
+        getCapabilityJson: async function () {
+            const requiresIosHomeScreen = window.pwaInstallBridge.isIosSafariNonStandalone();
+            const isSupported = typeof Notification !== 'undefined';
+            const permission = isSupported ? Notification.permission : 'unsupported';
+            let hasPushSubscription = false;
+            try {
+                if ('serviceWorker' in navigator && 'PushManager' in window) {
+                    const reg = await navigator.serviceWorker.getRegistration();
+                    if (reg && reg.pushManager) {
+                        const sub = await reg.pushManager.getSubscription();
+                        hasPushSubscription = !!sub;
+                    }
+                }
+            } catch { }
+            return JSON.stringify({ isSupported, requiresIosHomeScreen, permission, hasPushSubscription });
+        },
+
+        requestPermission: async function () {
+            if (typeof Notification === 'undefined') return 'unsupported';
+            try {
+                return await Notification.requestPermission();
+            } catch {
+                return 'denied';
+            }
+        },
+
+        showNotification: async function (title, body) {
+            if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+            try {
+                if ('serviceWorker' in navigator) {
+                    const reg = await navigator.serviceWorker.getRegistration();
+                    if (reg && reg.showNotification) {
+                        await reg.showNotification(title, {
+                            body: body,
+                            icon: 'icon-192.png',
+                            badge: 'favicon.png',
+                            tag: 'ct-daily-reminder'
+                        });
+                        return true;
+                    }
+                }
+                new Notification(title, { body: body, icon: 'icon-192.png' });
+                return true;
+            } catch {
+                return false;
+            }
+        },
+
+        subscribePushJson: async function (vapidPublicKey) {
+            if (!vapidPublicKey || !('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+            try {
+                const reg = await navigator.serviceWorker.ready;
+                if (!reg || !reg.pushManager) return null;
+                let sub = await reg.pushManager.getSubscription();
+                if (!sub) {
+                    sub = await reg.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+                    });
+                }
+                return JSON.stringify({
+                    endpoint: sub.endpoint,
+                    p256dh: arrayBufferToBase64Url(sub.getKey('p256dh')),
+                    auth: arrayBufferToBase64Url(sub.getKey('auth'))
+                });
+            } catch {
+                return null;
+            }
+        },
+
+        unsubscribePush: async function () {
+            try {
+                if (!('serviceWorker' in navigator)) return;
+                const reg = await navigator.serviceWorker.getRegistration();
+                if (!reg || !reg.pushManager) return;
+                const sub = await reg.pushManager.getSubscription();
+                if (sub) await sub.unsubscribe();
+            } catch { }
+        },
+
+        getLocalTimezone: function () {
+            try {
+                return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+            } catch {
+                return 'UTC';
+            }
+        }
+    };
 })();
