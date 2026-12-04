@@ -64,7 +64,6 @@
     {
         AppUpdate.UpdateAvailableChanged += HandleUpdateAvailable;
         Connectivity.ConnectivityChanged += HandleConnectivityChanged;
-        Auth.AuthStateChanged += HandleAuthStateChanged;
         LayoutState.Changed += HandleLayoutStateChanged;
         try
         {
@@ -92,23 +91,6 @@
             {
                 await RefreshThemeFromProfileAsync();
             }
-        }
-    }
-
-    private void HandleAuthStateChanged()
-    {
-        if (Auth.IsAuthenticated && Connectivity.IsOnline)
-        {
-            _ = SyncAndRefreshThemeAsync();
-        }
-    }
-
-    private async Task SyncAndRefreshThemeAsync()
-    {
-        var res = await PersonalSync.SyncNowAsync();
-        if (res.PulledCount > 0)
-        {
-            await RefreshThemeFromProfileAsync();
         }
     }
 
@@ -149,7 +131,6 @@
     {
         AppUpdate.UpdateAvailableChanged -= HandleUpdateAvailable;
         Connectivity.ConnectivityChanged -= HandleConnectivityChanged;
-        Auth.AuthStateChanged -= HandleAuthStateChanged;
         LayoutState.Changed -= HandleLayoutStateChanged;
     }
 }

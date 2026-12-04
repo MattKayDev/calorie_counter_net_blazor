@@ -1646,4 +1646,126 @@ public class SqliteRepositoryAndLookupTests
 
         Assert.True(await sharing.RevokeDiaryShareAsync(shareId));
     }
+
+    [Fact]
+    public async Task FirstLoginMerge_DetectsLocalData_SkipsWhenEmptyOrSameAccount_AndSupportsCloudOnlyReplace()
+    {
+        using var personalEngine = new InMemoryPersonalSqliteEngine();
+        using var foodsEngine = new InMemoryFoodsSqliteEngine();
+        var personalInit = new PersonalSqliteSchemaInitializer(personalEngine);
+        var foodsInit = new FoodsSqliteSchemaInitializer(foodsEngine, personalEngine);
+
+        var profileRepo = new SqliteUserProfileRepository(personalEngine, personalInit);
+        var slotRepo = new SqliteMealSlotRepository(personalEngine, personalInit);
+        var mealRepo = new SqliteMealRepository(personalEngine, personalInit);
+        var logRepo = new SqliteFoodLogRepository(personalEngine, personalInit);
+        var bodyRepo = new SqliteBodyMeasurementRepository(personalEngine, personalInit);
+        var waterRepo = new SqliteWaterLogRepository(personalEngine, personalInit);
+        var foodRepo = new SqliteFoodItemRepository(foodsEngine, foodsInit);
+        var backupService = new SqliteBackupService(personalEngine, personalInit, foodsEngine, foodsInit);
+        var diary = new DiaryService(logRepo, bodyRepo, profileRepo);
+
+        var userA = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        var userB = Guid.Parse("bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var cloudEntryId = Guid.Parse("55555555-5555-5555-5555-555555555501");
+
+        var handler = new FakeHttpHandler(req =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Post && path.StartsWith("/auth/v1/token?grant_type=password", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    {
+                      "access_token": "jwt-merge-1",
+                      "refresh_token": "ref-merge-1",
+                      "expires_in": 3600,
+                      "user": { "id": "{{userA}}", "email": "a@example.com" }
+                    }
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/user_entitlements", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""[{ "tier": "free", "valid_until": null }]""", System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/food_log_entries", StringComparison.Ordinal))
+            {
+                var json = $$"""
+                    [{
+                      "user_id": "{{userA}}",
+                      "id": "{{cloudEntryId}}",
+                      "date": "{{today:yyyy-MM-dd}}",
+                      "meal_slot_id": "{{MealSlot.LunchSlotId}}",
+                      "name_snapshot": "Cloud Salad",
+                      "quantity_grams": 0,
+                      "servings": 1,
+                      "serving_label": "Quick calories",
+                      "measurement_unit": "g",
+                      "calories_kcal": 400,
+                      "is_deleted": false,
+                      "logged_at_utc": "{{DateTime.UtcNow:O}}",
+                      "updated_at_utc": "{{DateTime.UtcNow:O}}"
+                    }]
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (req.Method == HttpMethod.Get && path.StartsWith("/rest/v1/", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("[]", System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+        });
+
+        var options = new SupabaseOptions { Url = "https://example.supabase.co", PublishableKey = "sb_publishable_test_key" };
+        var storage = new InMemoryKeyValueStorage();
+        using var http = new HttpClient(handler);
+        var auth = new SupabaseAuthService(http, options, storage);
+        var catalog = new SupabaseFoodCatalogService(http, options, auth);
+        var sync = new SupabasePersonalSyncService(
+            http, options, auth, storage,
+            profileRepo, slotRepo, mealRepo, logRepo, bodyRepo, waterRepo, foodRepo, catalog, backupService);
+
+        // 1. Fresh empty device -> no merge prompt needed
+        var emptySummary = await sync.InspectLocalDataForMergeAsync(userA);
+        Assert.False(emptySummary.NeedsMergePrompt);
+
+        // 2. Add local guest data -> merge prompt IS triggered with accurate counts
+        await diary.LogQuickCaloriesAsync(today, MealSlot.BreakfastSlotId, 250, "Local Guest Toast");
+        await foodRepo.UpsertAsync(new FoodItem { Name = "Guest Custom Food", Source = FoodSource.Custom, CaloriesPer100G = 150 });
+        var withLocalData = await sync.InspectLocalDataForMergeAsync(userA);
+        Assert.True(withLocalData.NeedsMergePrompt);
+        Assert.Equal(1, withLocalData.FoodLogCount);
+        Assert.Equal(1, withLocalData.CustomFoodCount);
+
+        // 3. Sign in and choose "Use Cloud Data Only" -> clears local guest data and pulls only cloud data
+        Assert.True((await auth.SignInAsync("a@example.com", "secret123")).Succeeded);
+        var replaceRes = await sync.ReplaceLocalWithCloudAsync();
+        Assert.True(replaceRes.Succeeded);
+
+        var entriesAfterReplace = await logRepo.GetByDateAsync(today);
+        Assert.Single(entriesAfterReplace);
+        Assert.Equal("Cloud Salad", entriesAfterReplace[0].NameSnapshot);
+        Assert.Empty(await foodRepo.GetBySourceAsync(FoodSource.Custom));
+
+        // 4. Re-signing into the SAME account (userA) skips prompt; switching to a DIFFERENT account (userB) prompts!
+        Assert.False((await sync.InspectLocalDataForMergeAsync(userA)).NeedsMergePrompt);
+        Assert.True((await sync.InspectLocalDataForMergeAsync(userB)).NeedsMergePrompt);
+    }
 }

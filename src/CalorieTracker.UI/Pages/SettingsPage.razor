@@ -978,6 +978,34 @@
     </div>
 }
 
+@if (_mergeModalOpen && _pendingMergeSummary is not null)
+{
+    <div class="ct-modal-backdrop">
+        <div class="ct-modal" @onclick:stopPropagation="true">
+            <div class="ct-modal-head">
+                <strong>Existing Local Data Found</strong>
+            </div>
+            <div class="ct-modal-body">
+                <div class="ct-muted" style="margin-bottom:10px;">
+                    This device already has local data (@FormatLocalDataSummary(_pendingMergeSummary)). How would you like to sync with <strong>@Auth.CurrentSession?.Email</strong>?
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+                    <button class="ct-btn ct-btn-primary" style="width:100%;" disabled="@_mergeBusy" @onclick="MergeLocalAndCloudAsync">
+                        @(_mergeBusy ? "Syncing..." : "Merge Local & Cloud (Recommended)")
+                    </button>
+                    <button class="ct-btn ct-btn-soft" style="width:100%;" disabled="@_mergeBusy" @onclick="UseCloudDataOnlyAsync">
+                        Use Cloud Data Only (Replace Local)
+                    </button>
+                    <button class="ct-btn ct-btn-outline" style="width:100%;" disabled="@_mergeBusy" @onclick="CancelMergeAndStayLocalAsync">
+                        Cancel &amp; Stay Local
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private enum SettingsSection
     {
@@ -1013,6 +1041,9 @@
     private string? _shareError;
     private List<DiaryShareRecord> _outgoingShares = new();
     private List<DiaryShareRecord> _incomingShares = new();
+    private bool _mergeModalOpen;
+    private bool _mergeBusy;
+    private LocalDataSummary? _pendingMergeSummary;
     private UserProfile _profile = new();
     private List<MealSlot> _slots = new();
     private bool _waterEnabled;
@@ -1177,10 +1208,7 @@
                 _authPassword = string.Empty;
                 _authConfirmPassword = string.Empty;
                 _awaitingEmailOtp = false;
-                await PersonalSync.SyncNowAsync();
-                await ReloadAsync();
-                await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
-                _status = result.Message;
+                await CompletePostSignInSyncAsync(result.Message);
             }
         }
         finally
@@ -1209,16 +1237,98 @@
                 _authOtpCode = string.Empty;
                 _authPassword = string.Empty;
                 _authConfirmPassword = string.Empty;
-                await PersonalSync.SyncNowAsync();
-                await ReloadAsync();
-                await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
-                _status = result.Message;
+                await CompletePostSignInSyncAsync(result.Message);
             }
         }
         finally
         {
             _authBusy = false;
         }
+    }
+
+    private async Task CompletePostSignInSyncAsync(string successMessage)
+    {
+        if (Auth.CurrentSession is null)
+        {
+            _status = successMessage;
+            return;
+        }
+
+        var summary = await PersonalSync.InspectLocalDataForMergeAsync(Auth.CurrentSession.UserId);
+        if (summary.NeedsMergePrompt)
+        {
+            _pendingMergeSummary = summary;
+            _mergeModalOpen = true;
+            return;
+        }
+
+        await PersonalSync.SyncNowAsync();
+        await ReloadAsync();
+        await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
+        _status = successMessage;
+    }
+
+    private async Task MergeLocalAndCloudAsync()
+    {
+        _mergeBusy = true;
+        try
+        {
+            var res = await PersonalSync.SyncNowAsync();
+            await ReloadAsync();
+            await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
+            _mergeModalOpen = false;
+            _pendingMergeSummary = null;
+            _status = res.Succeeded ? $"Merged local & cloud data. {res.Message}" : res.Message;
+        }
+        finally
+        {
+            _mergeBusy = false;
+        }
+    }
+
+    private async Task UseCloudDataOnlyAsync()
+    {
+        _mergeBusy = true;
+        try
+        {
+            var res = await PersonalSync.ReplaceLocalWithCloudAsync();
+            await ReloadAsync();
+            await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
+            _mergeModalOpen = false;
+            _pendingMergeSummary = null;
+            _status = res.Succeeded ? $"Restored cloud account data. {res.Message}" : res.Message;
+        }
+        finally
+        {
+            _mergeBusy = false;
+        }
+    }
+
+    private async Task CancelMergeAndStayLocalAsync()
+    {
+        _mergeBusy = true;
+        try
+        {
+            await Auth.SignOutAsync();
+            _mergeModalOpen = false;
+            _pendingMergeSummary = null;
+            _status = "Sign-in cancelled. Your local data remains untouched on this device.";
+        }
+        finally
+        {
+            _mergeBusy = false;
+        }
+    }
+
+    private static string FormatLocalDataSummary(LocalDataSummary s)
+    {
+        var parts = new List<string>();
+        if (s.FoodLogCount > 0) parts.Add($"{s.FoodLogCount} diary log{(s.FoodLogCount == 1 ? "" : "s")}");
+        if (s.BodyMeasurementCount > 0) parts.Add($"{s.BodyMeasurementCount} body log{(s.BodyMeasurementCount == 1 ? "" : "s")}");
+        if (s.MealCount > 0) parts.Add($"{s.MealCount} saved meal{(s.MealCount == 1 ? "" : "s")}");
+        if (s.CustomFoodCount > 0) parts.Add($"{s.CustomFoodCount} custom food{(s.CustomFoodCount == 1 ? "" : "s")}");
+        if (s.HasCustomSettings) parts.Add("custom settings");
+        return parts.Count > 0 ? string.Join(", ", parts) : "local changes";
     }
 
     private async Task SyncNowAsync()

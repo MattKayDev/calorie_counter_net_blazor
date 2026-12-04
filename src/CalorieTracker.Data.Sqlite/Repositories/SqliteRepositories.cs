@@ -948,6 +948,24 @@ public sealed class SqliteBackupService : IDatabaseBackupService
         await _foodsInit.EnsureCreatedAsync(ct);
     }
 
+    public async Task ClearLocalPersonalAndCustomDataAsync(CancellationToken ct = default)
+    {
+        await _personalInit.EnsureCreatedAsync(ct);
+        await _foodsInit.EnsureCreatedAsync(ct);
+
+        await _personalEngine.ExecuteAsync("DELETE FROM FoodLogEntries;", null, ct);
+        await _personalEngine.ExecuteAsync("DELETE FROM BodyMeasurements;", null, ct);
+        await _personalEngine.ExecuteAsync("DELETE FROM WaterLogs;", null, ct);
+        await _personalEngine.ExecuteAsync("DELETE FROM MealIngredients;", null, ct);
+        await _personalEngine.ExecuteAsync("DELETE FROM Meals;", null, ct);
+        await _personalEngine.ExecuteAsync("DELETE FROM MealSlots;", null, ct);
+        await _personalEngine.ExecuteAsync("DELETE FROM UserProfiles;", null, ct);
+        await _foodsEngine.ExecuteAsync("DELETE FROM FoodItems WHERE Source = 0;", null, ct);
+
+        _personalInit.ResetInitializationState();
+        await _personalInit.EnsureCreatedAsync(ct);
+    }
+
     private static async Task<long> GetDatabaseSizeBytesAsync(ISqliteEngine engine, CancellationToken ct)
     {
         var pageCount = ReadFirstLong(await engine.QueryAsync("PRAGMA page_count;", null, ct));

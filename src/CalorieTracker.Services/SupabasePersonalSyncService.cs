@@ -10,6 +10,14 @@ namespace CalorieTracker.Services;
 
 public sealed record SyncResult(bool Succeeded, int PulledCount, int PushedCount, string Message);
 
+public sealed record LocalDataSummary(
+    bool NeedsMergePrompt,
+    int FoodLogCount,
+    int BodyMeasurementCount,
+    int MealCount,
+    int CustomFoodCount,
+    bool HasCustomSettings);
+
 public interface IPersonalSyncService
 {
     bool IsSyncing { get; }
@@ -17,6 +25,8 @@ public interface IPersonalSyncService
     string? LastSyncSummary { get; }
     event Action? SyncStateChanged;
 
+    Task<LocalDataSummary> InspectLocalDataForMergeAsync(Guid targetUserId, CancellationToken ct = default);
+    Task<SyncResult> ReplaceLocalWithCloudAsync(CancellationToken ct = default);
     Task<SyncResult> SyncNowAsync(CancellationToken ct = default);
     void RequestBackgroundSync();
 }
@@ -24,6 +34,7 @@ public interface IPersonalSyncService
 public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposable
 {
     private const string LastSyncKey = "ct.supabase.lastsync.v1";
+    private const string LastSyncUserKey = "ct.supabase.lastsync.userid.v1";
 
     private readonly HttpClient _http;
     private readonly SupabaseOptions _options;
@@ -37,6 +48,7 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
     private readonly IWaterLogRepository _waterRepo;
     private readonly IFoodItemRepository _foodRepo;
     private readonly ISupabaseFoodCatalogService _cloudCatalog;
+    private readonly IDatabaseBackupService? _backupService;
 
     private readonly SemaphoreSlim _syncLock = new(1, 1);
     private CancellationTokenSource? _debounceCts;
@@ -59,7 +71,8 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
         IBodyMeasurementRepository bodyRepo,
         IWaterLogRepository waterRepo,
         IFoodItemRepository foodRepo,
-        ISupabaseFoodCatalogService cloudCatalog)
+        ISupabaseFoodCatalogService cloudCatalog,
+        IDatabaseBackupService? backupService = null)
     {
         _http = http;
         _options = options;
@@ -73,6 +86,41 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
         _waterRepo = waterRepo;
         _foodRepo = foodRepo;
         _cloudCatalog = cloudCatalog;
+        _backupService = backupService;
+    }
+
+    public async Task<LocalDataSummary> InspectLocalDataForMergeAsync(Guid targetUserId, CancellationToken ct = default)
+    {
+        var lastUserRaw = await _storage.GetAsync(LastSyncUserKey, ct);
+        if (Guid.TryParse(lastUserRaw, out var lastUserId) && lastUserId == targetUserId)
+        {
+            return new LocalDataSummary(false, 0, 0, 0, 0, false);
+        }
+
+        var profile = await _profileRepo.GetOrCreateAsync(ct);
+        var hasCustomSettings = profile.UpdatedAtUtc > DateTime.UnixEpoch.AddSeconds(1);
+
+        var logs = (await _logRepo.GetAllForSyncAsync(null, ct)).Count(e => !e.IsDeleted);
+        var body = (await _bodyRepo.GetAllForSyncAsync(null, ct)).Count(m => !m.IsDeleted);
+        var meals = (await _mealRepo.GetAllAsync(ct)).Count;
+        var customFoods = (await _foodRepo.GetBySourceAsync(FoodSource.Custom, null, 500, ct)).Count;
+        var waterNonZero = (await _waterRepo.GetAllForSyncAsync(null, ct)).Any(w => w.AmountMl > 0);
+
+        var hasAnyLocalData = hasCustomSettings || logs > 0 || body > 0 || meals > 0 || customFoods > 0 || waterNonZero;
+        return new LocalDataSummary(hasAnyLocalData, logs, body, meals, customFoods, hasCustomSettings);
+    }
+
+    public async Task<SyncResult> ReplaceLocalWithCloudAsync(CancellationToken ct = default)
+    {
+        if (!_options.IsConfigured)
+            return new SyncResult(false, 0, 0, "Cloud sync is not configured.");
+        if (!_auth.IsAuthenticated || _auth.CurrentSession is null)
+            return new SyncResult(false, 0, 0, "Sign in to restore cloud data.");
+        if (_backupService is null)
+            return new SyncResult(false, 0, 0, "Local reset service is unavailable.");
+
+        await _backupService.ClearLocalPersonalAndCustomDataAsync(ct);
+        return await SyncNowAsync(ct);
     }
 
     public void RequestBackgroundSync()
@@ -160,6 +208,7 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
 
             LastSyncedAtUtc = DateTime.UtcNow;
             await _storage.SetAsync(LastSyncKey, LastSyncedAtUtc.Value.ToString("O", CultureInfo.InvariantCulture), ct);
+            await _storage.SetAsync(LastSyncUserKey, userId.ToString(), ct);
 
             var scopeNote = historyCutoff.HasValue ? " (last 14 days)" : " (full history)";
             var summary = pulled == 0 && pushed == 0

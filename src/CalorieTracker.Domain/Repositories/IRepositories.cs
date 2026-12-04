@@ -78,4 +78,5 @@ public interface IDatabaseBackupService
     Task ImportPersonalSqliteBytesAsync(byte[] sqliteBytes, CancellationToken ct = default);
     Task<byte[]> ExportFoodsSqliteBytesAsync(CancellationToken ct = default);
     Task ImportFoodsSqliteBytesAsync(byte[] sqliteBytes, CancellationToken ct = default);
+    Task ClearLocalPersonalAndCustomDataAsync(CancellationToken ct = default);
 }
