@@ -71,6 +71,17 @@
                 <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
             </button>
 
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.ProfileMenu)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.User" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Profile</div>
+                        <div class="ct-menu-sub">Weight goal, nutrition goals, units, and meal times</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
             <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.Sharing)">
                 <div class="ct-menu-left">
                     <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Share" Size="20" /></div>
@@ -88,50 +99,6 @@
                     <div>
                         <div class="ct-menu-title">Appearance</div>
                         <div class="ct-menu-sub">Theme, accent colours, and diary layout</div>
-                    </div>
-                </div>
-                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
-            </button>
-
-            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.GoalPlanner)">
-                <div class="ct-menu-left">
-                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Target" Size="20" /></div>
-                    <div>
-                        <div class="ct-menu-title">Weight Goal</div>
-                        <div class="ct-menu-sub">Target weight, weekly pace, and calorie planner</div>
-                    </div>
-                </div>
-                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
-            </button>
-
-            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.NutritionGoals)">
-                <div class="ct-menu-left">
-                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Nutrition" Size="20" /></div>
-                    <div>
-                        <div class="ct-menu-title">Nutrition Goals</div>
-                        <div class="ct-menu-sub">Daily calorie, macro, nutrient, and water targets</div>
-                    </div>
-                </div>
-                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
-            </button>
-
-            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.ProfileUnits)">
-                <div class="ct-menu-left">
-                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.User" Size="20" /></div>
-                    <div>
-                        <div class="ct-menu-title">Profile &amp; Units</div>
-                        <div class="ct-menu-sub">Height, biological sex, and measurement units</div>
-                    </div>
-                </div>
-                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
-            </button>
-
-            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.MealSlots)">
-                <div class="ct-menu-left">
-                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Foods" Size="20" /></div>
-                    <div>
-                        <div class="ct-menu-title">Meal Times</div>
-                        <div class="ct-menu-sub">Add, reorder, or remove your daily meal slots</div>
                     </div>
                 </div>
                 <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
@@ -178,6 +145,54 @@
                     <div>
                         <div class="ct-menu-title">Report a Problem</div>
                         <div class="ct-menu-sub">Send feedback or report a bug with diagnostic details</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+        </div>
+    }
+    else if (_section == SettingsSection.ProfileMenu)
+    {
+        <div class="ct-card ct-menu-card">
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.GoalPlanner)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Target" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Weight Goal</div>
+                        <div class="ct-menu-sub">Target weight, weekly pace, and calorie planner</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.NutritionGoals)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Nutrition" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Nutrition Goals</div>
+                        <div class="ct-menu-sub">Daily calorie, macro, nutrient, and water targets</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.ProfileUnits)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.User" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Profile &amp; Units</div>
+                        <div class="ct-menu-sub">Height, biological sex, and measurement units</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.MealSlots)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Foods" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Meal Times</div>
+                        <div class="ct-menu-sub">Add, reorder, or remove your daily meal slots</div>
                     </div>
                 </div>
                 <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
@@ -1074,6 +1089,7 @@
     {
         Menu,
         Account,
+        ProfileMenu,
         Sharing,
         Appearance,
         GoalPlanner,
@@ -1232,12 +1248,18 @@
     private void BackToMenu()
     {
         _status = null;
-        _section = SettingsSection.Menu;
+        _section = _section is SettingsSection.GoalPlanner
+            or SettingsSection.NutritionGoals
+            or SettingsSection.ProfileUnits
+            or SettingsSection.MealSlots
+            ? SettingsSection.ProfileMenu
+            : SettingsSection.Menu;
     }
 
     private static string GetSectionTitle(SettingsSection section) => section switch
     {
         SettingsSection.Account => "Account",
+        SettingsSection.ProfileMenu => "Profile",
         SettingsSection.Sharing => "Sharing",
         SettingsSection.Appearance => "Appearance",
         SettingsSection.GoalPlanner => "Weight Goal",
