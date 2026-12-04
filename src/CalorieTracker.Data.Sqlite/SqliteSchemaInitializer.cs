@@ -179,10 +179,10 @@ public sealed class PersonalSqliteSchemaInitializer
             var now = DateTime.UtcNow.ToString("O");
             var defaults = new[]
             {
-                (Guid.Parse("11111111-1111-1111-1111-111111111101"), "Breakfast", "🌅", 0),
-                (Guid.Parse("11111111-1111-1111-1111-111111111102"), "Lunch", "🥗", 1),
-                (Guid.Parse("11111111-1111-1111-1111-111111111103"), "Dinner", "🍽️", 2),
-                (Guid.Parse("11111111-1111-1111-1111-111111111104"), "Snacks", "🍎", 3),
+                (MealSlot.BreakfastSlotId, "Breakfast", "🌅", 0),
+                (MealSlot.LunchSlotId, "Lunch", "🥗", 1),
+                (MealSlot.DinnerSlotId, "Dinner", "🍽️", 2),
+                (MealSlot.SnacksSlotId, "Snacks", "🍎", 3),
             };
             foreach (var (id, name, icon, order) in defaults)
             {

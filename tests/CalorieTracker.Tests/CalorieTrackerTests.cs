@@ -952,4 +952,131 @@ public class SqliteRepositoryAndLookupTests
         Assert.Equal(450, reloadedOriginal.CaloriesKcal);
         Assert.Equal("Office cake", reloadedOriginal.NameSnapshot);
     }
+
+    private sealed class InMemoryKeyValueStorage : IKeyValueStorage
+    {
+        private readonly Dictionary<string, string> _data = new();
+        public Task<string?> GetAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult(_data.TryGetValue(key, out var v) ? v : null);
+        public Task SetAsync(string key, string value, CancellationToken ct = default)
+        {
+            _data[key] = value;
+            return Task.CompletedTask;
+        }
+        public Task RemoveAsync(string key, CancellationToken ct = default)
+        {
+            _data.Remove(key);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeHttpHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, HttpResponseMessage> _handler;
+        public List<HttpRequestMessage> Requests { get; } = new();
+
+        public FakeHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) => _handler = handler;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Task.FromResult(_handler(request));
+        }
+    }
+
+    [Fact]
+    public async Task SupabaseAuthService_SignInRestoreRefreshAndSignOut_WorksWithPublishableKey()
+    {
+        var userId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        var tierToReturn = "free";
+        var handler = new FakeHttpHandler(req =>
+        {
+            Assert.True(req.Headers.TryGetValues("apikey", out var apiKeys));
+            Assert.Equal("sb_publishable_test_key", apiKeys.Single());
+
+            var path = req.RequestUri!.PathAndQuery;
+            if (path.StartsWith("/auth/v1/token?grant_type=password", StringComparison.Ordinal))
+            {
+                // Publishable keys are not JWTs and must never be sent as Authorization: Bearer
+                Assert.Null(req.Headers.Authorization);
+                var json = $$"""
+                    {
+                      "access_token": "jwt-access-1",
+                      "refresh_token": "refresh-1",
+                      "expires_in": 3600,
+                      "user": { "id": "{{userId}}", "email": "user@example.com" }
+                    }
+                    """;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (path.StartsWith("/rest/v1/user_entitlements", StringComparison.Ordinal))
+            {
+                Assert.Equal("Bearer", req.Headers.Authorization?.Scheme);
+                Assert.Equal("jwt-access-1", req.Headers.Authorization?.Parameter);
+                var json = $$"""[{ "tier": "{{tierToReturn}}", "valid_until": null }]""";
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (path.StartsWith("/auth/v1/logout", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.NoContent);
+            }
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        });
+
+        var options = new SupabaseOptions
+        {
+            Url = "https://example.supabase.co",
+            PublishableKey = "sb_publishable_test_key"
+        };
+        var storage = new InMemoryKeyValueStorage();
+        using var http = new HttpClient(handler);
+        var auth = new SupabaseAuthService(http, options, storage);
+
+        Assert.False(auth.IsAuthenticated);
+        Assert.Equal(AccountTier.Guest, auth.CurrentTier);
+
+        var signIn = await auth.SignInAsync("user@example.com", "secret123");
+        Assert.True(signIn.Succeeded);
+        Assert.True(auth.IsAuthenticated);
+        Assert.Equal(userId, auth.CurrentSession!.UserId);
+        Assert.Equal("user@example.com", auth.CurrentSession.Email);
+        Assert.Equal(AccountTier.Free, auth.CurrentTier);
+
+        // Fresh service instance restores session from storage and picks up upgraded Pro entitlement
+        tierToReturn = "pro";
+        var restoredAuth = new SupabaseAuthService(http, options, storage);
+        await restoredAuth.InitializeAsync();
+        Assert.True(restoredAuth.IsAuthenticated);
+        Assert.Equal(AccountTier.Pro, restoredAuth.CurrentTier);
+
+        // Sign out clears memory and persisted storage
+        await restoredAuth.SignOutAsync();
+        Assert.False(restoredAuth.IsAuthenticated);
+        Assert.Equal(AccountTier.Guest, restoredAuth.CurrentTier);
+        Assert.Null(await storage.GetAsync("ct.supabase.session.v1"));
+    }
+
+    [Fact]
+    public async Task MealSlots_SeededWithDeterministicIds()
+    {
+        using var personalEngine = new InMemoryPersonalSqliteEngine();
+        var personalInit = new PersonalSqliteSchemaInitializer(personalEngine);
+        var slotRepo = new SqliteMealSlotRepository(personalEngine, personalInit);
+
+        var slots = await slotRepo.GetAllAsync();
+        Assert.Contains(slots, s => s.Id == MealSlot.BreakfastSlotId && s.Name == "Breakfast");
+        Assert.Contains(slots, s => s.Id == MealSlot.LunchSlotId && s.Name == "Lunch");
+        Assert.Contains(slots, s => s.Id == MealSlot.DinnerSlotId && s.Name == "Dinner");
+        Assert.Contains(slots, s => s.Id == MealSlot.SnacksSlotId && s.Name == "Snacks");
+        Assert.Contains(slots, s => s.Id == MealSlot.WaterSlotId && s.IsWaterTracker);
+    }
 }

@@ -2,6 +2,8 @@
 @inject IUserProfileRepository ProfileRepo
 @inject IThemeService ThemeService
 @inject IAppUpdateService AppUpdate
+@inject IConnectivityService Connectivity
+@inject IAuthService Auth
 @inject AppLayoutState LayoutState
 @implements IDisposable
 
@@ -9,6 +11,14 @@
     <main class="ct-shell-body">
         @Body
     </main>
+
+    @if (!Connectivity.IsOnline)
+    {
+        <div class="ct-offline-banner" role="status" aria-live="polite">
+            <AppIcon Name="@AppIcons.WifiOff" Size="15" />
+            <span>Offline — using local data</span>
+        </div>
+    }
 
     @if (AppUpdate.IsUpdateAvailable && !_updateDismissed)
     {
@@ -52,6 +62,7 @@
     protected override async Task OnInitializedAsync()
     {
         AppUpdate.UpdateAvailableChanged += HandleUpdateAvailable;
+        Connectivity.ConnectivityChanged += HandleConnectivityChanged;
         LayoutState.Changed += HandleLayoutStateChanged;
         try
         {
@@ -64,12 +75,19 @@
             // ignore theme sync errors during early init
         }
 
+        await Connectivity.StartWatchingAsync();
         await AppUpdate.StartWatchingAsync();
+        _ = Auth.InitializeAsync();
     }
 
     private void HandleUpdateAvailable()
     {
         _updateDismissed = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleConnectivityChanged()
+    {
         InvokeAsync(StateHasChanged);
     }
 
@@ -83,6 +101,7 @@
     public void Dispose()
     {
         AppUpdate.UpdateAvailableChanged -= HandleUpdateAvailable;
+        Connectivity.ConnectivityChanged -= HandleConnectivityChanged;
         LayoutState.Changed -= HandleLayoutStateChanged;
     }
 }

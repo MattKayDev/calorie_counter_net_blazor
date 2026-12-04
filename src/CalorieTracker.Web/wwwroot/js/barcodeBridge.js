@@ -223,4 +223,36 @@
             }
         }
     };
+
+    window.connectivityBridge = {
+        isOnline: function () {
+            return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+        },
+        watch: function (dotNetRef) {
+            if (window.__ctConnectivityAttached) return;
+            window.__ctConnectivityAttached = true;
+
+            const notify = () => {
+                try {
+                    dotNetRef.invokeMethodAsync('OnConnectivityChanged', navigator.onLine !== false);
+                } catch { }
+            };
+
+            window.addEventListener('online', notify);
+            window.addEventListener('offline', notify);
+            notify();
+        }
+    };
+
+    window.localStorageBridge = {
+        getItem: function (key) {
+            try { return window.localStorage.getItem(key); } catch { return null; }
+        },
+        setItem: function (key, value) {
+            try { window.localStorage.setItem(key, value); } catch { }
+        },
+        removeItem: function (key) {
+            try { window.localStorage.removeItem(key); } catch { }
+        }
+    };
 })();

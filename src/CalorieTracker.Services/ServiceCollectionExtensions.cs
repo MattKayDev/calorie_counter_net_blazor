@@ -10,6 +10,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFoodLookupService, FoodLookupService>();
         services.AddScoped<DiaryService>();
         services.AddScoped<AppLayoutState>();
+        services.AddScoped<IAuthService, SupabaseAuthService>();
         return services;
     }
 }

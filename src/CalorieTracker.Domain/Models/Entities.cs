@@ -38,6 +38,10 @@ public sealed class WaterLog
 
 public sealed class MealSlot
 {
+    public static readonly Guid BreakfastSlotId = Guid.Parse("11111111-1111-1111-1111-111111111101");
+    public static readonly Guid LunchSlotId = Guid.Parse("11111111-1111-1111-1111-111111111102");
+    public static readonly Guid DinnerSlotId = Guid.Parse("11111111-1111-1111-1111-111111111103");
+    public static readonly Guid SnacksSlotId = Guid.Parse("11111111-1111-1111-1111-111111111104");
     public static readonly Guid WaterSlotId = Guid.Parse("11111111-1111-1111-1111-111111111105");
 
     public Guid Id { get; set; } = Guid.NewGuid();

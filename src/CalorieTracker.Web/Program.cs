@@ -11,6 +11,12 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
+builder.Services.AddSingleton(new SupabaseOptions
+{
+    Url = builder.Configuration["Supabase:Url"] ?? string.Empty,
+    PublishableKey = builder.Configuration["Supabase:PublishableKey"] ?? string.Empty
+});
+
 // Platform adapters (swappable for .NET MAUI Blazor Hybrid later)
 builder.Services.AddScoped<IPersonalSqliteEngine, PersonalBrowserSqliteEngine>();
 builder.Services.AddScoped<IFoodsSqliteEngine, FoodsBrowserSqliteEngine>();
@@ -18,6 +24,8 @@ builder.Services.AddScoped<IBarcodeScannerService, BrowserBarcodeScannerService>
 builder.Services.AddScoped<IFileDownloadService, BrowserFileDownloadService>();
 builder.Services.AddScoped<IThemeService, BrowserThemeService>();
 builder.Services.AddScoped<IAppUpdateService, BrowserAppUpdateService>();
+builder.Services.AddScoped<IConnectivityService, BrowserConnectivityService>();
+builder.Services.AddScoped<IKeyValueStorage, BrowserLocalStorage>();
 
 // Local SQLite repositories & application services
 builder.Services.AddSqliteRepositories();

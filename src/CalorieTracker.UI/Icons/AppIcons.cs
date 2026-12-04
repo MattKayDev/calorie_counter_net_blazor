@@ -38,6 +38,8 @@ public static class AppIcons
     public const string User = "user";
     public const string Database = "database";
     public const string Lock = "lock";
+    public const string Cloud = "cloud";
+    public const string WifiOff = "wifi-off";
     public const string LightMode = "sun";
     public const string DarkMode = "moon";
 

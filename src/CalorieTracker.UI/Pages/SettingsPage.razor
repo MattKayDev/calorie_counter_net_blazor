@@ -7,9 +7,12 @@
 @inject IFileDownloadService FileDownload
 @inject IThemeService ThemeService
 @inject IAppUpdateService AppUpdate
+@inject IAuthService Auth
+@inject IConnectivityService Connectivity
 @inject AppLayoutState LayoutState
 @inject DiaryService Diary
 @inject NavigationManager Nav
+@implements IDisposable
 
 <div class="ct-topbar">
     <div class="ct-topbar-row">
@@ -44,6 +47,26 @@
     {
         <!-- Main Settings Menu -->
         <div class="ct-card ct-menu-card">
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.Account)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Cloud" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Account</div>
+                        <div class="ct-menu-sub">
+                            @if (Auth.IsAuthenticated && Auth.CurrentSession is not null)
+                            {
+                                @($"{Auth.CurrentSession.Email} • {SupabaseAuthService.FormatTierName(Auth.CurrentTier)}")
+                            }
+                            else
+                            {
+                                <span>Guest (Local Only) • Sign in for cloud sync</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
             <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.Appearance)">
                 <div class="ct-menu-left">
                     <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Palette" Size="20" /></div>
@@ -544,6 +567,138 @@
             </div>
         }
     }
+    else if (_section == SettingsSection.Account)
+    {
+        <div class="ct-card">
+            <div class="ct-card-header" style="align-items:flex-start; margin-bottom:8px;">
+                <h2 class="ct-card-title"><span style="color:var(--ct-green);"><AppIcon Name="@AppIcons.Cloud" Size="18" /></span> Cloud Account</h2>
+                <span class="ct-badge @(Auth.IsAuthenticated ? "ct-badge-green" : "ct-badge-gray")" style="flex-shrink:0; white-space:nowrap;">
+                    @SupabaseAuthService.FormatTierName(Auth.CurrentTier)
+                </span>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_authError))
+            {
+                <div class="ct-alert ct-alert-error" style="margin-bottom:12px;">@_authError</div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(_authInfo))
+            {
+                <div class="ct-alert ct-alert-info" style="margin-bottom:12px;">@_authInfo</div>
+            }
+
+            @if (!Connectivity.IsOnline)
+            {
+                <div class="ct-alert ct-alert-info" style="margin-bottom:12px;">
+                    You are currently offline. Your local data continues working normally; connect to the internet to sign in or refresh your account.
+                </div>
+            }
+
+            @if (Auth.IsAuthenticated && Auth.CurrentSession is not null)
+            {
+                <div class="ct-muted" style="margin-bottom:12px;">
+                    Signed in as <strong>@Auth.CurrentSession.Email</strong>.
+                </div>
+                <div class="ct-muted" style="margin-bottom:14px;">
+                    @if (Auth.CurrentTier == AccountTier.Pro)
+                    {
+                        <span>Your <strong>Pro Sync</strong> account includes unlimited cloud history backup alongside full local on-device storage.</span>
+                    }
+                    else
+                    {
+                        <span>Your <strong>Free Sync</strong> account backs up your setup and a rolling 14-day cloud history (your older local history on this device is never deleted).</span>
+                    }
+                </div>
+
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button class="ct-btn ct-btn-soft" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="RefreshAccountAsync">
+                        <AppIcon Name="@AppIcons.Refresh" Size="16" /> @(_authBusy ? "Refreshing..." : "Refresh Status")
+                    </button>
+                    <button class="ct-btn ct-btn-outline" disabled="@_authBusy" @onclick="SignOutAsync">
+                        Sign Out
+                    </button>
+                </div>
+            }
+            else if (!Auth.IsConfigured)
+            {
+                <div class="ct-muted">
+                    Cloud accounts are not configured for this build. All data is stored privately on this device.
+                </div>
+            }
+            else
+            {
+                <div class="ct-muted" style="margin-bottom:12px;">
+                    Account sign-in is optional — local tracking on this device is free forever. Create a free account to enable cloud backup and multi-device sync.
+                </div>
+
+                @if (_awaitingEmailOtp)
+                {
+                    <div class="ct-field">
+                        <label class="ct-label">Email</label>
+                        <input class="ct-input" type="email" autocomplete="email" @bind="_authEmail" />
+                    </div>
+                    <div class="ct-field">
+                        <label class="ct-label">6-Digit Verification Code</label>
+                        <input class="ct-input" type="text" inputmode="numeric" placeholder="e.g. 123456" @bind="_authOtpCode" />
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+                        <button class="ct-btn ct-btn-primary" style="flex:1;" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="VerifyOtpAsync">
+                            @(_authBusy ? "Verifying..." : "Verify & Sign In")
+                        </button>
+                        <button class="ct-btn ct-btn-outline" disabled="@_authBusy" @onclick="() => { _awaitingEmailOtp = false; _authOtpCode = string.Empty; _authError = null; }">
+                            Back
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <div class="ct-tabs" style="margin-bottom:12px;">
+                        <button type="button" class="ct-tab @(!_isSignUpMode ? "active" : "")"
+                                @onclick="() => { _isSignUpMode = false; _authError = null; _authInfo = null; }">
+                            Sign In
+                        </button>
+                        <button type="button" class="ct-tab @(_isSignUpMode ? "active" : "")"
+                                @onclick="() => { _isSignUpMode = true; _authError = null; _authInfo = null; }">
+                            Create Account
+                        </button>
+                    </div>
+
+                    <div class="ct-field">
+                        <label class="ct-label">Email</label>
+                        <input class="ct-input" type="email" autocomplete="email" placeholder="you@example.com" @bind="_authEmail" />
+                    </div>
+                    <div class="ct-field">
+                        <label class="ct-label">Password</label>
+                        <input class="ct-input" type="password" autocomplete="@(_isSignUpMode ? "new-password" : "current-password")"
+                               placeholder="@(_isSignUpMode ? "At least 6 characters" : "Enter password")"
+                               @bind="_authPassword" />
+                    </div>
+                    @if (_isSignUpMode)
+                    {
+                        <div class="ct-field">
+                            <label class="ct-label">Confirm Password</label>
+                            <input class="ct-input" type="password" autocomplete="new-password"
+                                   placeholder="Re-enter password"
+                                   @bind="_authConfirmPassword" />
+                        </div>
+                    }
+
+                    <button class="ct-btn ct-btn-primary" style="width:100%; margin-top:8px;"
+                            disabled="@(_authBusy || !Connectivity.IsOnline)"
+                            @onclick="SubmitAuthAsync">
+                        @if (_authBusy)
+                        {
+                            <span>@(_isSignUpMode ? "Creating account..." : "Signing in...")</span>
+                        }
+                        else
+                        {
+                            <span>@(_isSignUpMode ? "Create Free Account" : "Sign In")</span>
+                        }
+                    </button>
+                }
+            }
+        </div>
+    }
     else if (_section == SettingsSection.Updates)
     {
         <div class="ct-card">
@@ -684,6 +839,7 @@
     private enum SettingsSection
     {
         Menu,
+        Account,
         Appearance,
         GoalPlanner,
         NutritionGoals,
@@ -697,6 +853,15 @@
     private bool _checkingUpdate;
     private bool _updateAvailable;
     private string? _updateMessage;
+    private bool _isSignUpMode;
+    private bool _awaitingEmailOtp;
+    private bool _authBusy;
+    private string _authEmail = string.Empty;
+    private string _authPassword = string.Empty;
+    private string _authConfirmPassword = string.Empty;
+    private string _authOtpCode = string.Empty;
+    private string? _authError;
+    private string? _authInfo;
     private UserProfile _profile = new();
     private List<MealSlot> _slots = new();
     private bool _waterEnabled;
@@ -740,8 +905,22 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Auth.AuthStateChanged += HandleAuthOrConnectivityChanged;
+        Connectivity.ConnectivityChanged += HandleAuthOrConnectivityChanged;
         _updateAvailable = AppUpdate.IsUpdateAvailable;
+        await Auth.InitializeAsync();
         await ReloadAsync();
+    }
+
+    private void HandleAuthOrConnectivityChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Auth.AuthStateChanged -= HandleAuthOrConnectivityChanged;
+        Connectivity.ConnectivityChanged -= HandleAuthOrConnectivityChanged;
     }
 
     private async Task ReloadAsync()
@@ -793,6 +972,7 @@
 
     private static string GetSectionTitle(SettingsSection section) => section switch
     {
+        SettingsSection.Account => "Account",
         SettingsSection.Appearance => "Appearance",
         SettingsSection.GoalPlanner => "Weight Goal",
         SettingsSection.NutritionGoals => "Nutrition Goals",
@@ -802,6 +982,115 @@
         SettingsSection.Updates => "Updates",
         _ => "Settings"
     };
+
+    private async Task SubmitAuthAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+        _status = null;
+
+        if (_isSignUpMode && _authPassword != _authConfirmPassword)
+        {
+            _authError = "Passwords do not match.";
+            return;
+        }
+
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            var result = _isSignUpMode
+                ? await Auth.SignUpAsync(_authEmail, _authPassword)
+                : await Auth.SignInAsync(_authEmail, _authPassword);
+
+            if (!result.Succeeded)
+            {
+                _authError = result.Message;
+            }
+            else if (result.RequiresEmailConfirmation)
+            {
+                _awaitingEmailOtp = true;
+                _authInfo = result.Message;
+            }
+            else
+            {
+                _authPassword = string.Empty;
+                _authConfirmPassword = string.Empty;
+                _awaitingEmailOtp = false;
+                _status = result.Message;
+            }
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private async Task VerifyOtpAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+        _status = null;
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            var result = await Auth.VerifyEmailOtpAsync(_authEmail, _authOtpCode);
+            if (!result.Succeeded)
+            {
+                _authError = result.Message;
+            }
+            else
+            {
+                _awaitingEmailOtp = false;
+                _authOtpCode = string.Empty;
+                _authPassword = string.Empty;
+                _authConfirmPassword = string.Empty;
+                _status = result.Message;
+            }
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private async Task RefreshAccountAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            var result = await Auth.RefreshEntitlementAsync();
+            if (result.Succeeded)
+                _status = result.Message;
+            else
+                _authInfo = result.Message;
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private async Task SignOutAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            await Auth.SignOutAsync();
+            _status = "Signed out. Your local data remains safely on this device.";
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
 
     private async Task CheckForUpdatesAsync()
     {
