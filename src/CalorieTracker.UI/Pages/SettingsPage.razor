@@ -139,6 +139,14 @@
                 <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
             </button>
         </div>
+
+        <div style="display:flex; justify-content:center; align-items:center; gap:10px; font-size:0.78rem; padding:4px 0 8px;">
+            <button type="button" class="ct-link-btn" @onclick="() => OpenLegalAsync(false)">Privacy Policy</button>
+            <span class="ct-muted">•</span>
+            <button type="button" class="ct-link-btn" @onclick="() => OpenLegalAsync(true)">Terms of Service</button>
+            <span class="ct-muted">•</span>
+            <span class="ct-muted">v@(AppInfo.DisplayVersion)</span>
+        </div>
     }
     else if (_section == SettingsSection.ProfileMenu)
     {
@@ -673,6 +681,32 @@
                         Sign Out
                     </button>
                 </div>
+
+                <div class="ct-setting-divider"></div>
+
+                <div style="font-weight:700; font-size:0.9rem; margin-bottom:4px;">Change Password</div>
+                <div class="ct-muted" style="margin-bottom:10px;">Update the password for your cloud account.</div>
+                <div class="ct-field">
+                    <label class="ct-label">New Password</label>
+                    <input class="ct-input" type="password" autocomplete="new-password" placeholder="At least 6 characters" @bind="_newPassword" />
+                </div>
+                <div class="ct-field">
+                    <label class="ct-label">Confirm New Password</label>
+                    <input class="ct-input" type="password" autocomplete="new-password" placeholder="Re-enter new password" @bind="_confirmNewPassword" />
+                </div>
+                <button class="ct-btn ct-btn-soft" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="ChangePasswordAsync">
+                    @(_authBusy ? "Updating..." : "Update Password")
+                </button>
+
+                <div class="ct-setting-divider"></div>
+
+                <div style="font-weight:700; font-size:0.9rem; color:var(--ct-red); margin-bottom:4px;">Danger Zone</div>
+                <div class="ct-muted" style="margin-bottom:10px;">
+                    Permanently delete your cloud account and all synced cloud data. You can choose whether to keep your local on-device data.
+                </div>
+                <button class="ct-btn ct-btn-outline" style="color:var(--ct-red); border-color:var(--ct-red);" disabled="@(_authBusy || PersonalSync.IsSyncing || !Connectivity.IsOnline)" @onclick="OpenDeleteAccountModal">
+                    <AppIcon Name="@AppIcons.Delete" Size="15" /> Delete Account
+                </button>
             }
             else if (!Auth.IsConfigured)
             {
@@ -704,6 +738,55 @@
                             Back
                         </button>
                     </div>
+                }
+                else if (_forgotPasswordMode)
+                {
+                    <div style="font-weight:700; font-size:0.92rem; margin-bottom:6px;">Reset Password</div>
+                    @if (!_awaitingRecoveryOtp)
+                    {
+                        <div class="ct-muted" style="margin-bottom:10px;">
+                            Enter your account email and we'll send a 6-digit password reset code.
+                        </div>
+                        <div class="ct-field">
+                            <label class="ct-label">Email</label>
+                            <input class="ct-input" type="email" autocomplete="email" placeholder="you@example.com" @bind="_authEmail" />
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+                            <button class="ct-btn ct-btn-primary" style="flex:1;" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="SendPasswordResetAsync">
+                                @(_authBusy ? "Sending..." : "Send Reset Code")
+                            </button>
+                            <button class="ct-btn ct-btn-outline" disabled="@_authBusy" @onclick="CancelForgotPassword">
+                                Back
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="ct-field">
+                            <label class="ct-label">Email</label>
+                            <input class="ct-input" type="email" autocomplete="email" @bind="_authEmail" />
+                        </div>
+                        <div class="ct-field">
+                            <label class="ct-label">6-Digit Reset Code</label>
+                            <input class="ct-input" type="text" inputmode="numeric" placeholder="e.g. 123456" @bind="_recoveryCode" />
+                        </div>
+                        <div class="ct-field">
+                            <label class="ct-label">New Password</label>
+                            <input class="ct-input" type="password" autocomplete="new-password" placeholder="At least 6 characters" @bind="_recoveryNewPassword" />
+                        </div>
+                        <div class="ct-field">
+                            <label class="ct-label">Confirm New Password</label>
+                            <input class="ct-input" type="password" autocomplete="new-password" placeholder="Re-enter new password" @bind="_recoveryConfirmPassword" />
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+                            <button class="ct-btn ct-btn-primary" style="flex:1;" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="CompletePasswordResetAsync">
+                                @(_authBusy ? "Updating..." : "Reset Password")
+                            </button>
+                            <button class="ct-btn ct-btn-outline" disabled="@_authBusy" @onclick="CancelForgotPassword">
+                                Back
+                            </button>
+                        </div>
+                    }
                 }
                 else
                 {
@@ -750,6 +833,24 @@
                             <span>@(_isSignUpMode ? "Create Free Account" : "Sign In")</span>
                         }
                     </button>
+
+                    @if (!_isSignUpMode)
+                    {
+                        <div style="text-align:center; margin-top:10px;">
+                            <button type="button" class="ct-link-btn" @onclick="StartForgotPassword">
+                                Forgot password?
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="ct-muted" style="font-size:0.74rem; text-align:center; margin-top:10px; line-height:1.4;">
+                            By creating an account you agree to our
+                            <button type="button" class="ct-link-btn" style="font-size:inherit;" @onclick="() => OpenLegalAsync(false)">Privacy Policy</button>
+                            and
+                            <button type="button" class="ct-link-btn" style="font-size:inherit;" @onclick="() => OpenLegalAsync(true)">Terms of Service</button>.
+                        </div>
+                    }
                 }
             }
         </div>
@@ -954,6 +1055,76 @@
             </button>
         </div>
     }
+    else if (_section == SettingsSection.Legal)
+    {
+        <div class="ct-card">
+            <div class="ct-tabs" style="margin-bottom:14px;">
+                <button type="button" class="ct-tab @(!_showTermsTab ? "active" : "")" @onclick="() => _showTermsTab = false">
+                    Privacy Policy
+                </button>
+                <button type="button" class="ct-tab @(_showTermsTab ? "active" : "")" @onclick="() => _showTermsTab = true">
+                    Terms of Service
+                </button>
+            </div>
+
+            @if (!_showTermsTab)
+            {
+                <div style="display:flex; flex-direction:column; gap:10px; font-size:0.86rem; line-height:1.5;">
+                    <h2 class="ct-card-title">Privacy Policy</h2>
+                    <div class="ct-muted">Effective: v@(AppInfo.DisplayVersion)</div>
+
+                    <div>
+                        <strong>1. Local-First by Default</strong><br />
+                        Calorie Tracker stores your diary, body measurements, goals, and food library privately on your device in local SQLite databases. You can use the app in Guest Mode forever without creating an account.
+                    </div>
+                    <div>
+                        <strong>2. Optional Cloud Account &amp; Sync</strong><br />
+                        If you choose to create an account, we store your email address and synced tracking data (profile, goals, meal times, saved meals, custom foods, food logs, water logs, and body measurements) securely in Supabase with Row Level Security so only you — and anyone you explicitly grant a read-only diary invite — can read your data.
+                    </div>
+                    <div>
+                        <strong>3. External Food Lookups</strong><br />
+                        Searching foods by name or barcode may query Open Food Facts and USDA FoodData Central. Only the search query or barcode is sent — never your personal profile or diary history.
+                    </div>
+                    <div>
+                        <strong>4. Sharing &amp; Diagnostics</strong><br />
+                        Food and meal share codes store an immutable snapshot of that item so recipients can import it. If an unexpected error occurs or you submit a report via <em>Report a Problem</em>, diagnostic error details and your optional message are logged so we can fix bugs.
+                    </div>
+                    <div>
+                        <strong>5. Your Control &amp; Deletion</strong><br />
+                        You can export your local databases at any time under <strong>Settings → Backups</strong>, revoke diary shares instantly, and permanently delete your cloud account and all synced cloud data anytime under <strong>Settings → Account → Delete Account</strong>.
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div style="display:flex; flex-direction:column; gap:10px; font-size:0.86rem; line-height:1.5;">
+                    <h2 class="ct-card-title">Terms of Service</h2>
+                    <div class="ct-muted">Effective: v@(AppInfo.DisplayVersion)</div>
+
+                    <div>
+                        <strong>1. Informational &amp; Wellness Use Only</strong><br />
+                        Calorie Tracker provides calorie, macro, BMI, body fat, and goal estimates for general informational and personal wellness purposes only. It is not medical, nutritional, or clinical advice. Consult a qualified healthcare professional before making significant changes to your diet or exercise routine.
+                    </div>
+                    <div>
+                        <strong>2. Accuracy of Food Data</strong><br />
+                        Nutritional information from third-party databases (such as Open Food Facts and USDA FoodData Central) and community-shared items may vary from product packaging. Always verify labels on the products you consume.
+                    </div>
+                    <div>
+                        <strong>3. Your Account &amp; Data</strong><br />
+                        You are responsible for keeping your account credentials secure and for maintaining backups of local-only data. Free accounts include local storage plus a rolling 14-day cloud sync window; older local data remains on your device unless you delete it.
+                    </div>
+                    <div>
+                        <strong>4. Acceptable Use</strong><br />
+                        Please do not abuse cloud endpoints, attempt unauthorized access to other users' data, or share harmful or unlawful content via share codes or problem reports.
+                    </div>
+                    <div>
+                        <strong>5. Service Availability</strong><br />
+                        The app is provided "as is" without warranties of any kind. Local tracking remains available offline even if cloud services are temporarily unavailable.
+                    </div>
+                </div>
+            }
+        </div>
+    }
 </div>
 
 @if (_slotModalOpen)
@@ -1084,6 +1255,53 @@
     </div>
 }
 
+@if (_deleteAccountModalOpen)
+{
+    <div class="ct-modal-backdrop" @onclick="() => { if (!_deleteAccountBusy) _deleteAccountModalOpen = false; }">
+        <div class="ct-modal" @onclick:stopPropagation="true">
+            <div class="ct-modal-head">
+                <strong style="color:var(--ct-red);">Delete Cloud Account</strong>
+                <button class="ct-icon-btn" disabled="@_deleteAccountBusy" @onclick="() => _deleteAccountModalOpen = false"><AppIcon Name="@AppIcons.Close" Size="18" /></button>
+            </div>
+            <div class="ct-modal-body">
+                @if (!string.IsNullOrWhiteSpace(_deleteAccountError))
+                {
+                    <div class="ct-alert ct-alert-error" style="margin-bottom:10px;">@_deleteAccountError</div>
+                }
+
+                <div class="ct-muted" style="margin-bottom:10px;">
+                    This permanently deletes your cloud login (<strong>@Auth.CurrentSession?.Email</strong>), all synced cloud logs, custom cloud foods, and shared diary invites. This cannot be undone.
+                </div>
+
+                <div class="ct-field">
+                    <label class="ct-label">Local Data on This Device</label>
+                    <div class="ct-tabs">
+                        <button type="button" class="ct-tab @(!_deleteWipeLocal ? "active" : "")" @onclick="() => _deleteWipeLocal = false">Keep Local Data</button>
+                        <button type="button" class="ct-tab @(_deleteWipeLocal ? "active" : "")" @onclick="() => _deleteWipeLocal = true">Also Wipe Device</button>
+                    </div>
+                </div>
+
+                <div class="ct-field">
+                    <label class="ct-label">Type <strong>DELETE</strong> to confirm</label>
+                    <input class="ct-input" placeholder="DELETE" @bind="_deleteConfirmText" />
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+                    <button class="ct-btn ct-btn-primary"
+                            style="width:100%; background:var(--ct-red);"
+                            disabled="@(_deleteAccountBusy || !string.Equals(_deleteConfirmText.Trim(), "DELETE", StringComparison.OrdinalIgnoreCase))"
+                            @onclick="ConfirmDeleteAccountAsync">
+                        @(_deleteAccountBusy ? "Deleting..." : "Permanently Delete Account")
+                    </button>
+                    <button class="ct-btn ct-btn-outline" style="width:100%;" disabled="@_deleteAccountBusy" @onclick="() => _deleteAccountModalOpen = false">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private enum SettingsSection
     {
@@ -1098,7 +1316,8 @@
         MealSlots,
         Backups,
         Updates,
-        ReportProblem
+        ReportProblem,
+        Legal
     }
 
     private SettingsSection _section = SettingsSection.Menu;
@@ -1129,6 +1348,19 @@
     private bool _reportIncludeError = true;
     private bool _reportBusy;
     private string? _reportError;
+    private bool _showTermsTab;
+    private bool _forgotPasswordMode;
+    private bool _awaitingRecoveryOtp;
+    private string _recoveryCode = string.Empty;
+    private string _recoveryNewPassword = string.Empty;
+    private string _recoveryConfirmPassword = string.Empty;
+    private string _newPassword = string.Empty;
+    private string _confirmNewPassword = string.Empty;
+    private bool _deleteAccountModalOpen;
+    private bool _deleteAccountBusy;
+    private bool _deleteWipeLocal;
+    private string _deleteConfirmText = string.Empty;
+    private string? _deleteAccountError;
     private UserProfile _profile = new();
     private List<MealSlot> _slots = new();
     private bool _waterEnabled;
@@ -1257,7 +1489,7 @@
             : SettingsSection.Menu;
     }
 
-    private static string GetSectionTitle(SettingsSection section) => section switch
+    private string GetSectionTitle(SettingsSection section) => section switch
     {
         SettingsSection.Account => "Account",
         SettingsSection.ProfileMenu => "Profile",
@@ -1270,6 +1502,7 @@
         SettingsSection.Backups => "Backups",
         SettingsSection.Updates => "Updates",
         SettingsSection.ReportProblem => "Report a Problem",
+        SettingsSection.Legal => _showTermsTab ? "Terms of Service" : "Privacy Policy",
         _ => "Settings"
     };
 
@@ -1597,6 +1830,173 @@
         finally
         {
             _authBusy = false;
+        }
+    }
+
+    private Task OpenLegalAsync(bool showTerms)
+    {
+        _showTermsTab = showTerms;
+        return OpenSectionAsync(SettingsSection.Legal);
+    }
+
+    private void StartForgotPassword()
+    {
+        _forgotPasswordMode = true;
+        _awaitingRecoveryOtp = false;
+        _recoveryCode = string.Empty;
+        _recoveryNewPassword = string.Empty;
+        _recoveryConfirmPassword = string.Empty;
+        _authError = null;
+        _authInfo = null;
+    }
+
+    private void CancelForgotPassword()
+    {
+        _forgotPasswordMode = false;
+        _awaitingRecoveryOtp = false;
+        _recoveryCode = string.Empty;
+        _recoveryNewPassword = string.Empty;
+        _recoveryConfirmPassword = string.Empty;
+        _authError = null;
+        _authInfo = null;
+    }
+
+    private async Task SendPasswordResetAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            var res = await Auth.SendPasswordResetAsync(_authEmail);
+            if (res.Succeeded)
+            {
+                _awaitingRecoveryOtp = true;
+                _authInfo = res.Message;
+            }
+            else
+            {
+                _authError = res.Message;
+            }
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private async Task CompletePasswordResetAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+        if (_recoveryNewPassword != _recoveryConfirmPassword)
+        {
+            _authError = "Passwords do not match.";
+            return;
+        }
+
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            var res = await Auth.VerifyRecoveryOtpAndResetPasswordAsync(_authEmail, _recoveryCode, _recoveryNewPassword);
+            if (!res.Succeeded)
+            {
+                _authError = res.Message;
+                return;
+            }
+
+            _forgotPasswordMode = false;
+            _awaitingRecoveryOtp = false;
+            _recoveryCode = string.Empty;
+            _recoveryNewPassword = string.Empty;
+            _recoveryConfirmPassword = string.Empty;
+            await CompletePostSignInSyncAsync(res.Message);
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+        _status = null;
+
+        if (string.IsNullOrWhiteSpace(_newPassword) || _newPassword.Length < 6)
+        {
+            _authError = "New password must be at least 6 characters.";
+            return;
+        }
+        if (_newPassword != _confirmNewPassword)
+        {
+            _authError = "New passwords do not match.";
+            return;
+        }
+
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            var res = await Auth.ChangePasswordAsync(_newPassword);
+            if (res.Succeeded)
+            {
+                _newPassword = string.Empty;
+                _confirmNewPassword = string.Empty;
+                _status = res.Message;
+            }
+            else
+            {
+                _authError = res.Message;
+            }
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private void OpenDeleteAccountModal()
+    {
+        _deleteAccountError = null;
+        _deleteConfirmText = string.Empty;
+        _deleteWipeLocal = false;
+        _deleteAccountModalOpen = true;
+    }
+
+    private async Task ConfirmDeleteAccountAsync()
+    {
+        _deleteAccountError = null;
+        _deleteAccountBusy = true;
+        StateHasChanged();
+        try
+        {
+            var res = await Auth.DeleteAccountAsync();
+            if (!res.Succeeded)
+            {
+                _deleteAccountError = res.Message;
+                return;
+            }
+
+            if (_deleteWipeLocal)
+            {
+                await BackupService.ClearLocalPersonalAndCustomDataAsync();
+                await ReloadAsync();
+                await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
+            }
+
+            _deleteAccountModalOpen = false;
+            _deleteConfirmText = string.Empty;
+            _status = _deleteWipeLocal
+                ? "Your cloud account and local device data have been deleted."
+                : "Your cloud account has been permanently deleted. Your local device data remains offline.";
+        }
+        finally
+        {
+            _deleteAccountBusy = false;
         }
     }
 

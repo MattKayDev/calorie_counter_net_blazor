@@ -1,0 +1,38 @@
+using CalorieTracker.Services;
+using Microsoft.JSInterop;
+
+namespace CalorieTracker.Web.Platform;
+
+public sealed class BrowserPwaInstallService : IPwaInstallService
+{
+    private const string DismissedKey = "ct.ios.install.dismissed.v1";
+    private readonly IJSRuntime _js;
+    private readonly IKeyValueStorage _storage;
+
+    public BrowserPwaInstallService(IJSRuntime js, IKeyValueStorage storage)
+    {
+        _js = js;
+        _storage = storage;
+    }
+
+    public async Task<bool> ShouldShowIosInstallBannerAsync()
+    {
+        try
+        {
+            var dismissed = await _storage.GetAsync(DismissedKey);
+            if (string.Equals(dismissed, "1", StringComparison.Ordinal))
+                return false;
+
+            return await _js.InvokeAsync<bool>("pwaInstallBridge.isIosSafariNonStandalone");
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public Task DismissIosInstallBannerAsync()
+    {
+        return _storage.SetAsync(DismissedKey, "1");
+    }
+}

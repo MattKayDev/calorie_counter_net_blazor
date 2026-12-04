@@ -5,6 +5,7 @@
 @inject IConnectivityService Connectivity
 @inject IAuthService Auth
 @inject IPersonalSyncService PersonalSync
+@inject IPwaInstallService PwaInstall
 @inject AppLayoutState LayoutState
 @implements IDisposable
 
@@ -37,6 +38,21 @@
             </div>
         </div>
     }
+    else if (_showIosInstallBanner)
+    {
+        <div class="ct-ios-install-banner" role="status" aria-live="polite">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                <span style="color:var(--ct-green); flex-shrink:0;"><AppIcon Name="@AppIcons.Share" Size="18" /></span>
+                <div style="min-width:0;">
+                    <div style="font-weight:700; font-size:0.84rem;">Install on iPhone</div>
+                    <div class="ct-muted" style="font-size:0.74rem; line-height:1.3;">Tap <strong>Share</strong> → <strong>Add to Home Screen</strong> for the full app experience.</div>
+                </div>
+            </div>
+            <button class="ct-icon-btn" title="Dismiss" aria-label="Dismiss install banner" @onclick="DismissIosInstallBannerAsync">
+                <AppIcon Name="@AppIcons.Close" Size="16" />
+            </button>
+        </div>
+    }
 
     <nav class="ct-bottom-nav @(LayoutState.ShowFoodsInBottomNav ? "" : "ct-bottom-nav-2")" aria-label="Main navigation">
         <NavLink class="ct-nav-item" href="" Match="NavLinkMatch.All">
@@ -59,6 +75,7 @@
 
 @code {
     private bool _updateDismissed;
+    private bool _showIosInstallBanner;
 
     protected override async Task OnInitializedAsync()
     {
@@ -78,6 +95,7 @@
 
         await Connectivity.StartWatchingAsync();
         await AppUpdate.StartWatchingAsync();
+        _showIosInstallBanner = await PwaInstall.ShouldShowIosInstallBannerAsync();
         _ = InitializeAuthAndCatalogAsync();
     }
 
@@ -126,6 +144,12 @@
     }
 
     private Task ApplyUpdateAsync() => AppUpdate.ApplyUpdateAsync();
+
+    private async Task DismissIosInstallBannerAsync()
+    {
+        _showIosInstallBanner = false;
+        await PwaInstall.DismissIosInstallBannerAsync();
+    }
 
     public void Dispose()
     {

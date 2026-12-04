@@ -8,11 +8,14 @@
             if (typeof Html5Qrcode === 'undefined') {
                 throw new Error('Barcode scanner library not loaded.');
             }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('Camera access requires HTTPS and a supported browser. If launched from the Home Screen, check Safari camera permissions in Settings.');
+            }
             scanner = new Html5Qrcode(elementId);
             isRunning = true;
             try {
                 await scanner.start(
-                    { facingMode: 'environment' },
+                    { facingMode: { ideal: 'environment' } },
                     {
                         fps: 10,
                         qrbox: { width: 250, height: 150 },
@@ -28,6 +31,10 @@
                 );
             } catch (err) {
                 isRunning = false;
+                const msg = (err && err.message) ? String(err.message) : String(err || '');
+                if (msg.includes('NotAllowedError') || msg.includes('Permission') || msg.includes('denied')) {
+                    throw new Error('Camera permission was denied. On iPhone/iPad, allow Camera access for this site in Settings → Safari → Camera and try again.');
+                }
                 throw err;
             }
         },
@@ -274,6 +281,27 @@
                 document.execCommand('copy');
                 document.body.removeChild(ta);
                 return true;
+            } catch {
+                return false;
+            }
+        }
+    };
+
+    window.pwaInstallBridge = {
+        isIosSafariNonStandalone: function () {
+            try {
+                const ua = navigator.userAgent || '';
+                const isIosDevice = /iPad|iPhone|iPod/.test(ua)
+                    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                if (!isIosDevice) return false;
+
+                // Exclude third-party iOS browsers where Add to Home Screen works differently or isn't Safari
+                const isOtherIosBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua);
+                if (isOtherIosBrowser) return false;
+
+                const isStandalone = window.navigator.standalone === true
+                    || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+                return !isStandalone;
             } catch {
                 return false;
             }

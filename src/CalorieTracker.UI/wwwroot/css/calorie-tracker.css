@@ -1213,6 +1213,33 @@ html, body {
     border-top-color: #713f12;
 }
 
+.ct-ios-install-banner {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    background: var(--ct-surface);
+    color: var(--ct-text);
+    border-top: 1px solid var(--ct-border);
+}
+
+.ct-link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--ct-green);
+    font-weight: 600;
+    font-size: 0.84rem;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.ct-link-btn:hover {
+    text-decoration: underline;
+}
+
 @keyframes ct-spin {
     to { transform: rotate(360deg); }
 }

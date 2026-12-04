@@ -63,6 +63,10 @@ public interface IAuthService
     Task<AuthResult> SignUpAsync(string email, string password, CancellationToken ct = default);
     Task<AuthResult> VerifyEmailOtpAsync(string email, string code, CancellationToken ct = default);
     Task<AuthResult> SignInAsync(string email, string password, CancellationToken ct = default);
+    Task<AuthResult> SendPasswordResetAsync(string email, CancellationToken ct = default);
+    Task<AuthResult> VerifyRecoveryOtpAndResetPasswordAsync(string email, string code, string newPassword, CancellationToken ct = default);
+    Task<AuthResult> ChangePasswordAsync(string newPassword, CancellationToken ct = default);
+    Task<AuthResult> DeleteAccountAsync(CancellationToken ct = default);
     Task<AuthResult> RefreshEntitlementAsync(CancellationToken ct = default);
     Task SignOutAsync(CancellationToken ct = default);
 }
@@ -246,6 +250,179 @@ public sealed class SupabaseAuthService : IAuthService
         catch (TaskCanceledException)
         {
             return new AuthResult(false, false, "Request timed out. Please check your connection and try again.");
+        }
+    }
+
+    public async Task<AuthResult> SendPasswordResetAsync(string email, CancellationToken ct = default)
+    {
+        if (!IsConfigured)
+            return new AuthResult(false, false, "Cloud account service is not configured.");
+
+        var cleanEmail = email.Trim();
+        if (string.IsNullOrWhiteSpace(cleanEmail) || !cleanEmail.Contains('@'))
+            return new AuthResult(false, false, "Please enter a valid email address.");
+
+        try
+        {
+            using var req = CreateRequest(
+                HttpMethod.Post,
+                $"{_options.BaseUrl}/auth/v1/recover",
+                BuildJsonBody(("email", cleanEmail)));
+
+            using var resp = await _http.SendAsync(req, ct);
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode)
+                return new AuthResult(false, false, ExtractErrorMessage(body, "Could not send password reset code."));
+
+            return new AuthResult(
+                true,
+                true,
+                "Check your email for a 6-digit password reset code.");
+        }
+        catch (HttpRequestException)
+        {
+            return new AuthResult(false, false, "You appear to be offline. Connect to the internet to reset your password.");
+        }
+        catch (TaskCanceledException)
+        {
+            return new AuthResult(false, false, "Request timed out. Please check your connection and try again.");
+        }
+    }
+
+    public async Task<AuthResult> VerifyRecoveryOtpAndResetPasswordAsync(string email, string code, string newPassword, CancellationToken ct = default)
+    {
+        if (!IsConfigured)
+            return new AuthResult(false, false, "Cloud account service is not configured.");
+
+        var cleanEmail = email.Trim();
+        var cleanCode = code.Trim();
+        if (string.IsNullOrWhiteSpace(cleanEmail) || string.IsNullOrWhiteSpace(cleanCode))
+            return new AuthResult(false, false, "Enter both your email and the 6-digit reset code.");
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            return new AuthResult(false, false, "New password must be at least 6 characters.");
+
+        try
+        {
+            using var verifyReq = CreateRequest(
+                HttpMethod.Post,
+                $"{_options.BaseUrl}/auth/v1/verify",
+                BuildJsonBody(("email", cleanEmail), ("token", cleanCode), ("type", "recovery")));
+
+            using var verifyResp = await _http.SendAsync(verifyReq, ct);
+            var verifyBody = await verifyResp.Content.ReadAsStringAsync(ct);
+            if (!verifyResp.IsSuccessStatusCode)
+                return new AuthResult(false, false, ExtractErrorMessage(verifyBody, "Invalid or expired reset code."));
+
+            var parsed = ParseSessionFromAuthResponse(verifyBody, cleanEmail);
+            if (parsed is null)
+                return new AuthResult(false, false, "Could not verify recovery session. Please request a new code.");
+
+            using var updateReq = CreateRequest(
+                HttpMethod.Put,
+                $"{_options.BaseUrl}/auth/v1/user",
+                BuildJsonBody(("password", newPassword)),
+                parsed.AccessToken);
+
+            using var updateResp = await _http.SendAsync(updateReq, ct);
+            var updateBody = await updateResp.Content.ReadAsStringAsync(ct);
+            if (!updateResp.IsSuccessStatusCode)
+                return new AuthResult(false, false, ExtractErrorMessage(updateBody, "Could not update password."));
+
+            var tier = await FetchEntitlementTierAsync(parsed.UserId, parsed.AccessToken, ct);
+            var session = parsed with { Tier = tier };
+            await SetSessionAsync(session, ct);
+            return new AuthResult(true, false, "Password updated and signed in.", session);
+        }
+        catch (HttpRequestException)
+        {
+            return new AuthResult(false, false, "You appear to be offline. Connect to the internet and try again.");
+        }
+        catch (TaskCanceledException)
+        {
+            return new AuthResult(false, false, "Request timed out. Please try again.");
+        }
+    }
+
+    public async Task<AuthResult> ChangePasswordAsync(string newPassword, CancellationToken ct = default)
+    {
+        if (CurrentSession is null)
+            return new AuthResult(false, false, "Sign in required to change your password.");
+        if (!IsConfigured)
+            return new AuthResult(false, false, "Cloud account service is not configured.");
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            return new AuthResult(false, false, "New password must be at least 6 characters.");
+
+        try
+        {
+            if (CurrentSession.ExpiresAtUtc <= DateTime.UtcNow.AddMinutes(2))
+            {
+                await RefreshSessionTokenAsync(CurrentSession, ct);
+                if (CurrentSession is null)
+                    return new AuthResult(false, false, "Your session expired. Please sign in again.");
+            }
+
+            using var req = CreateRequest(
+                HttpMethod.Put,
+                $"{_options.BaseUrl}/auth/v1/user",
+                BuildJsonBody(("password", newPassword)),
+                CurrentSession.AccessToken);
+
+            using var resp = await _http.SendAsync(req, ct);
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode)
+                return new AuthResult(false, false, ExtractErrorMessage(body, "Could not update password."));
+
+            return new AuthResult(true, false, "Password updated successfully.", CurrentSession);
+        }
+        catch (HttpRequestException)
+        {
+            return new AuthResult(false, false, "You appear to be offline. Connect to the internet to change your password.");
+        }
+        catch (TaskCanceledException)
+        {
+            return new AuthResult(false, false, "Request timed out. Please try again.");
+        }
+    }
+
+    public async Task<AuthResult> DeleteAccountAsync(CancellationToken ct = default)
+    {
+        if (CurrentSession is null)
+            return new AuthResult(false, false, "Not signed in.");
+        if (!IsConfigured)
+            return new AuthResult(false, false, "Cloud account service is not configured.");
+
+        try
+        {
+            if (CurrentSession.ExpiresAtUtc <= DateTime.UtcNow.AddMinutes(2))
+            {
+                await RefreshSessionTokenAsync(CurrentSession, ct);
+                if (CurrentSession is null)
+                    return new AuthResult(false, false, "Your session expired. Please sign in again before deleting your account.");
+            }
+
+            using var req = CreateRequest(
+                HttpMethod.Post,
+                $"{_options.BaseUrl}/rest/v1/rpc/delete_own_account",
+                "{}",
+                CurrentSession.AccessToken);
+
+            using var resp = await _http.SendAsync(req, ct);
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode)
+                return new AuthResult(false, false, ExtractErrorMessage(body, "Could not delete your cloud account right now."));
+
+            CurrentSession = null;
+            await _storage.RemoveAsync(SessionStorageKey, ct);
+            NotifyChanged();
+            return new AuthResult(true, false, "Your cloud account and cloud data have been permanently deleted.");
+        }
+        catch (HttpRequestException)
+        {
+            return new AuthResult(false, false, "You appear to be offline. Connect to the internet to delete your account.");
+        }
+        catch (TaskCanceledException)
+        {
+            return new AuthResult(false, false, "Request timed out. Please try again.");
         }
     }
 
