@@ -19,22 +19,28 @@ A free, local-first, mobile-friendly calorie, nutrient, and body-metrics tracker
 <img src="docs/screenshots/appearance-dark.png" alt="Dark Mode & Themes" width="360" />
 
 ## Features
-- **Daily Calorie & Nutrient Diary:** Track calories, protein, carbs, fat, saturated fat, sugars, fibre, and salt with **Standard**, **Compact** (collapsible nutrients), or **Minimal** summary styles, a **Fixed / Scrollable** summary toggle, serving counts displayed on every logged item, **Edit & Duplicate** across meal times and dates (with servings multiplier), and 1-tap **Copy Yesterday**.
+- **Daily Calorie & Nutrient Diary:** Track calories, protein, carbs, fat, saturated fat, sugars, fibre, and salt with **Standard**, **Compact** (collapsible nutrients), or **Minimal** summary styles, a **Fixed / Scrollable** summary toggle, **Quick Calories** logging (raw kcal with optional label), serving counts displayed on every logged item, **Edit & Duplicate** across meal times and dates (with servings multiplier), and 1-tap **Copy Yesterday**.
 - **Full History Calendar:** Jump to any past day or month to review daily calorie totals and logged foods.
 - **Custom Meal Times & Optional Water Tracker:** Start with Breakfast, Lunch, Dinner, and Snacks — add, edit (with a flat icon picker), reorder, or archive meal slots, plus an optional, reorderable daily **Water Tracker** (`-250`, `+250ml`, `+500` quick buttons).
-- **Local-First Food Search, Barcode Scanner & Food Library:**
+- **Local-First Hybrid Food Search, Barcode Scanner & Food Library:**
   - Live camera barcode scanning (with manual barcode entry fallback).
-  - Searches your local SQLite food library immediately (with a live loading spinner) while enriching results from **Open Food Facts** and **USDA FoodData Central**, caching returned foods locally.
-  - Remembers your recent custom portions per food, supports **`g` / `ml`** measurement units, includes a **Servings** multiplier (`1x`, `2x`, or custom) when logging or editing, lets you create and edit custom foods without duplication, and organizes foods under **All Foods**, **Custom**, and **Meals** tabs.
+  - 3-tier lookup: **Local `foods.sqlite` → Shared Supabase Cloud Catalog → Open Food Facts + USDA**, caching results locally for offline use and (when signed in) syncing private custom foods across devices.
+  - Remembers recent custom portions per food, supports **`g` / `ml`** units, includes a **Servings** multiplier (`1x`, `2x`, or custom) when logging or editing, lets you create and edit custom foods without duplication, and organizes foods under **All Foods**, **Custom**, and **Meals** tabs.
+- **Optional Cloud Account, Cross-Device Sync & Offline Mode:**
+  - **Guest (No Account):** 100% free local-only forever with zero sign-up wall.
+  - **Free Account:** Optional Email + Password / 6-digit OTP sign-in with automatic cross-device sync for settings, goals, meal times, custom foods, saved meals, and a rolling 14-day cloud history (older local data is never deleted). Includes a **First-Login Merge** prompt when existing local data is detected, plus a live **Offline** banner when disconnected.
+- **Food/Meal Sharing & Read-Only Shared Diaries:**
+  - Share any custom food or saved meal via short share codes (`FOOD-...` / `MEAL-...`) that anyone can preview and import.
+  - Share read-only access to your Diary (and optionally Body Metrics) with a partner or coach via revocable invite codes (`DIARY-...`) enforced by Postgres Row Level Security.
 - **Body Metrics, BMI, Body Fat % & Goal Weight Forecast:**
   - Track weight, height, and tape measurements (neck, waist, hip) with automatic **BMI** and **US Navy Body Fat %** calculations (plus optional manual smart-scale Body Fat % entry).
   - Smooth **Weight Goal** onboarding with live recommended daily calories and goal date projections as you type, plus weight trend and 14-day calorie charts.
-- **Appearance, Navigation & Units:** Light & Dark mode, **8 accent colour schemes** (Royal Blue default, Green, Purple, Orange, Red, Teal, Rose, Indigo), Metric / UK Imperial / US Imperial unit switching, and a toggle to show or hide **Foods** in the bottom navigation bar (always accessible from Settings).
+- **Appearance, Organized Settings & Units:** Light & Dark mode, **8 accent colour schemes**, Metric / UK Imperial / US Imperial unit switching, a toggle to show or hide **Foods** in the bottom navigation bar, a grouped **Profile** submenu, and built-in **Report a Problem** with automatic diagnostic error attachment.
 - **Privacy-First Split SQLite Storage:**
   - `personal.sqlite` keeps all diary logs, body measurements, water logs, saved meals, and goals strictly private on-device.
   - `foods.sqlite` stores only the shareable food catalog with zero personal data.
   - Live database storage sizes plus 1-click export and restore for both databases in **Settings → Backups**.
-- **PWA Updates & Versioning:** Automatic **"Update ready"** in-app notifications plus **Settings → App Updates** showing the current 4-part version and 1-tap update & reload.
+- **PWA Updates & Versioning:** Automatic **"Update ready"** in-app notifications plus **Settings → Updates** showing the current 4-part version (`v0.4.0.0`) and 1-tap update & reload.
 
 ## Architecture
 - `src/CalorieTracker.Domain` — Pure C# models, repository interfaces, unit conversions, BMI / Body Fat % / Goal Weight math.
