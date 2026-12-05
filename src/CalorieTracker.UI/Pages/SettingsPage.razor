@@ -211,6 +211,54 @@
     }
     else if (_section == SettingsSection.Appearance)
     {
+        <div class="ct-card ct-menu-card">
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.AppearanceTheme)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Palette" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Theme &amp; Colors</div>
+                        <div class="ct-menu-sub">Light or Dark mode and accent color scheme</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.AppearanceLayout)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Diary" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Diary Layout</div>
+                        <div class="ct-menu-sub">Calorie summary style and fixed or scrollable header</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.AppearanceNavigation)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Settings" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Navigation &amp; Buttons</div>
+                        <div class="ct-menu-sub">Button placement, title alignment, and bottom bar icons</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.AppearanceAccessibility)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.User" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Accessibility</div>
+                        <div class="ct-menu-sub">Text size, high contrast, and reduced motion</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+        </div>
+    }
+    else if (_section == SettingsSection.AppearanceTheme)
+    {
         <div class="ct-card">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
                 <div>
@@ -243,7 +291,9 @@
                 }
             </div>
         </div>
-
+    }
+    else if (_section == SettingsSection.AppearanceLayout)
+    {
         <div class="ct-card">
             <div>
                 <h2 class="ct-card-title">Calorie Summary Style</h2>
@@ -282,9 +332,10 @@
                     </button>
                 </div>
             </div>
-
         </div>
-
+    }
+    else if (_section == SettingsSection.AppearanceNavigation)
+    {
         <div class="ct-card">
             <div class="ct-card-header" style="margin-bottom:8px;">
                 <h2 class="ct-card-title">Navigation &amp; Buttons</h2>
@@ -432,7 +483,9 @@
                 </div>
             </div>
         </div>
-
+    }
+    else if (_section == SettingsSection.AppearanceAccessibility)
+    {
         <div class="ct-card">
             <h2 class="ct-card-title" style="margin-bottom:4px;">Accessibility</h2>
             <div class="ct-muted" style="margin-bottom:14px;">Customize readability, contrast, and motion</div>
@@ -1654,6 +1707,10 @@
         ProfileMenu,
         Sharing,
         Appearance,
+        AppearanceTheme,
+        AppearanceLayout,
+        AppearanceNavigation,
+        AppearanceAccessibility,
         GoalPlanner,
         NutritionGoals,
         ProfileUnits,
@@ -1870,6 +1927,14 @@
             _section = SettingsSection.Account;
             return;
         }
+        if (_section is SettingsSection.AppearanceTheme
+            or SettingsSection.AppearanceLayout
+            or SettingsSection.AppearanceNavigation
+            or SettingsSection.AppearanceAccessibility)
+        {
+            _section = SettingsSection.Appearance;
+            return;
+        }
         _section = _section is SettingsSection.GoalPlanner
             or SettingsSection.NutritionGoals
             or SettingsSection.ProfileUnits
@@ -1888,6 +1953,10 @@
         SettingsSection.ProfileMenu => "Profile",
         SettingsSection.Sharing => "Sharing",
         SettingsSection.Appearance => "Appearance",
+        SettingsSection.AppearanceTheme => "Theme & Colors",
+        SettingsSection.AppearanceLayout => "Diary Layout",
+        SettingsSection.AppearanceNavigation => "Navigation & Buttons",
+        SettingsSection.AppearanceAccessibility => "Accessibility",
         SettingsSection.GoalPlanner => "Weight Goal",
         SettingsSection.NutritionGoals => "Nutrition Goals",
         SettingsSection.ProfileUnits => "Profile & Units",
