@@ -28,6 +28,11 @@ public sealed class UserProfile
     public bool ShowFoodsInBottomNav { get; set; } = true;
     public NavButtonPlacement SettingsButtonPlacement { get; set; } = NavButtonPlacement.TopLeft;
     public NavButtonPlacement CalendarButtonPlacement { get; set; } = NavButtonPlacement.TopRight;
+    public PageTitleAlignment PageTitleAlignment { get; set; } = PageTitleAlignment.Left;
+    public BottomNavIconSize BottomNavIconSize { get; set; } = BottomNavIconSize.Default;
+    public TextScale TextScale { get; set; } = TextScale.Default;
+    public bool HighContrast { get; set; }
+    public bool ReduceMotion { get; set; }
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 
     public int BottomNavItemCount =>

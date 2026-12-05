@@ -14,7 +14,11 @@
 @inject NavigationManager Nav
 @implements IDisposable
 
-<div class="ct-shell">
+<div class="ct-shell"
+     data-title-align="@(LayoutState.PageTitleAlignment == PageTitleAlignment.Center ? "center" : "left")"
+     data-text-scale="@LayoutState.TextScaleKey"
+     data-contrast="@(LayoutState.HighContrast ? "high" : "normal")"
+     data-motion="@(LayoutState.ReduceMotion ? "reduce" : "normal")">
     <main class="ct-shell-body">
         @Body
     </main>
@@ -59,33 +63,33 @@
         </div>
     }
 
-    <nav class="ct-bottom-nav ct-bottom-nav-@LayoutState.BottomNavItemCount" aria-label="Main navigation">
+    <nav class="ct-bottom-nav ct-bottom-nav-@LayoutState.BottomNavItemCount @LayoutState.BottomNavSizeClass" aria-label="Main navigation">
         <NavLink class="ct-nav-item" href="" Match="NavLinkMatch.All">
-            <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Diary" Size="20" /></span>
+            <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Diary" Size="@LayoutState.BottomNavIconPixels" /></span>
             <span>Diary</span>
         </NavLink>
         @if (LayoutState.ShowFoodsInBottomNav)
         {
             <NavLink class="ct-nav-item" href="foods">
-                <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Foods" Size="20" /></span>
+                <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Foods" Size="@LayoutState.BottomNavIconPixels" /></span>
                 <span>Foods</span>
             </NavLink>
         }
         <NavLink class="ct-nav-item" href="progress">
-            <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Progress" Size="20" /></span>
+            <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Progress" Size="@LayoutState.BottomNavIconPixels" /></span>
             <span>Progress</span>
         </NavLink>
         @if (LayoutState.CalendarButtonPlacement == NavButtonPlacement.BottomMenu)
         {
             <button type="button" class="ct-nav-item ct-nav-btn" @onclick="OpenCalendarFromBottomNav">
-                <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Calendar" Size="20" /></span>
+                <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Calendar" Size="@LayoutState.BottomNavIconPixels" /></span>
                 <span>Calendar</span>
             </button>
         }
         @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.BottomMenu)
         {
             <NavLink class="ct-nav-item" href="settings">
-                <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Settings" Size="20" /></span>
+                <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Settings" Size="@LayoutState.BottomNavIconPixels" /></span>
                 <span>Settings</span>
             </NavLink>
         }

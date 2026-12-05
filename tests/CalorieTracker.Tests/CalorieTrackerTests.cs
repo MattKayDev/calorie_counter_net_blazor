@@ -1929,5 +1929,20 @@ public class SqliteRepositoryAndLookupTests
         var reloaded2 = await profileRepo.GetOrCreateAsync();
         Assert.Equal(NavButtonPlacement.Hidden, reloaded2.CalendarButtonPlacement);
         Assert.Equal(NavButtonPlacement.TopLeft, reloaded2.SettingsButtonPlacement);
+
+        // Title alignment, bottom nav icon size, and accessibility preferences persist cleanly
+        reloaded2.PageTitleAlignment = PageTitleAlignment.Center;
+        reloaded2.BottomNavIconSize = BottomNavIconSize.Large;
+        reloaded2.TextScale = TextScale.ExtraLarge;
+        reloaded2.HighContrast = true;
+        reloaded2.ReduceMotion = true;
+        await profileRepo.SaveAsync(reloaded2);
+
+        var reloaded3 = await profileRepo.GetOrCreateAsync();
+        Assert.Equal(PageTitleAlignment.Center, reloaded3.PageTitleAlignment);
+        Assert.Equal(BottomNavIconSize.Large, reloaded3.BottomNavIconSize);
+        Assert.Equal(TextScale.ExtraLarge, reloaded3.TextScale);
+        Assert.True(reloaded3.HighContrast);
+        Assert.True(reloaded3.ReduceMotion);
     }
 }

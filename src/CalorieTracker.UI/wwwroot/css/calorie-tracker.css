@@ -234,10 +234,23 @@ html, body {
 }
 
 .ct-topbar-row {
+    position: relative;
+    min-height: 34px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+}
+
+.ct-shell[data-title-align="center"] .ct-topbar-row .ct-brand {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 116px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
 }
 
 .ct-brand {
@@ -877,6 +890,24 @@ html, body {
     grid-template-columns: repeat(4, 1fr);
 }
 
+.ct-bottom-nav.ct-nav-size-sm {
+    padding: 4px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+}
+
+.ct-bottom-nav.ct-nav-size-sm .ct-nav-item {
+    font-size: 0.65rem;
+    gap: 2px;
+}
+
+.ct-bottom-nav.ct-nav-size-lg {
+    padding: 8px 4px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+.ct-bottom-nav.ct-nav-size-lg .ct-nav-item {
+    font-size: 0.78rem;
+    gap: 4px;
+}
+
 .ct-nav-btn {
     background: none;
     border: none;
@@ -1258,6 +1289,45 @@ html, body {
 .ct-tab:disabled {
     opacity: 0.38;
     cursor: not-allowed;
+}
+
+/* Accessibility: Text Scale, High Contrast & Reduce Motion */
+html:has(.ct-shell[data-text-scale="large"]) {
+    font-size: 112%;
+}
+
+html:has(.ct-shell[data-text-scale="xlarge"]) {
+    font-size: 124%;
+}
+
+.ct-shell[data-contrast="high"] {
+    --ct-text: #000000;
+    --ct-text-muted: #1e293b;
+    --ct-border: #64748b;
+}
+
+[data-theme="dark"] .ct-shell[data-contrast="high"] {
+    --ct-text: #ffffff;
+    --ct-text-muted: #e2e8f0;
+    --ct-border: #94a3b8;
+}
+
+.ct-shell[data-contrast="high"] .ct-card {
+    outline: 1.5px solid var(--ct-border);
+}
+
+.ct-shell[data-contrast="high"] .ct-input,
+.ct-shell[data-contrast="high"] .ct-btn-outline {
+    border-width: 2px;
+}
+
+.ct-shell[data-motion="reduce"] *,
+.ct-shell[data-motion="reduce"] *::before,
+.ct-shell[data-motion="reduce"] *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
 }
 
 @keyframes ct-spin {

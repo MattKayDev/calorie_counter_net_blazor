@@ -49,6 +49,11 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 ShowFoodsInBottomNav = RowReader.GetInt(r, "ShowFoodsInBottomNav", 1) != 0,
                 SettingsButtonPlacement = (NavButtonPlacement)RowReader.GetInt(r, "SettingsButtonPlacement", (int)NavButtonPlacement.TopLeft),
                 CalendarButtonPlacement = (NavButtonPlacement)RowReader.GetInt(r, "CalendarButtonPlacement", (int)NavButtonPlacement.TopRight),
+                PageTitleAlignment = (PageTitleAlignment)RowReader.GetInt(r, "PageTitleAlignment", (int)PageTitleAlignment.Left),
+                BottomNavIconSize = (BottomNavIconSize)RowReader.GetInt(r, "BottomNavIconSize", (int)BottomNavIconSize.Default),
+                TextScale = (TextScale)RowReader.GetInt(r, "TextScale", (int)TextScale.Default),
+                HighContrast = RowReader.GetInt(r, "HighContrast", 0) != 0,
+                ReduceMotion = RowReader.GetInt(r, "ReduceMotion", 0) != 0,
                 UpdatedAtUtc = RowReader.GetDateTime(r, "UpdatedAtUtc")
             };
         }
@@ -75,8 +80,9 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 Id, DailyCalorieGoal, ProteinGoalG, CarbsGoalG, FatGoalG, SaturatedFatGoalG,
                 SugarGoalG, SaltGoalG, FibreGoalG, HeightCm, AgeYears, BiologicalSex, ActivityLevel,
                 GoalWeightKg, WeeklyWeightChangeKg, DailyWaterGoalMl, ThemeMode, ColorScheme, UnitSystem,
-                PinCalorieSummary, SummaryStyle, ShowFoodsInBottomNav, SettingsButtonPlacement, CalendarButtonPlacement, UpdatedAtUtc
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                PinCalorieSummary, SummaryStyle, ShowFoodsInBottomNav, SettingsButtonPlacement, CalendarButtonPlacement,
+                PageTitleAlignment, BottomNavIconSize, TextScale, HighContrast, ReduceMotion, UpdatedAtUtc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(Id) DO UPDATE SET
                 DailyCalorieGoal = excluded.DailyCalorieGoal,
                 ProteinGoalG = excluded.ProteinGoalG,
@@ -101,6 +107,11 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 ShowFoodsInBottomNav = excluded.ShowFoodsInBottomNav,
                 SettingsButtonPlacement = excluded.SettingsButtonPlacement,
                 CalendarButtonPlacement = excluded.CalendarButtonPlacement,
+                PageTitleAlignment = excluded.PageTitleAlignment,
+                BottomNavIconSize = excluded.BottomNavIconSize,
+                TextScale = excluded.TextScale,
+                HighContrast = excluded.HighContrast,
+                ReduceMotion = excluded.ReduceMotion,
                 UpdatedAtUtc = excluded.UpdatedAtUtc;
             """,
             new object?[]
@@ -112,6 +123,8 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 profile.DailyWaterGoalMl, (int)profile.ThemeMode, (int)profile.ColorScheme, (int)profile.UnitSystem,
                 profile.PinCalorieSummary ? 1 : 0, (int)profile.SummaryStyle, profile.ShowFoodsInBottomNav ? 1 : 0,
                 (int)profile.SettingsButtonPlacement, (int)profile.CalendarButtonPlacement,
+                (int)profile.PageTitleAlignment, (int)profile.BottomNavIconSize, (int)profile.TextScale,
+                profile.HighContrast ? 1 : 0, profile.ReduceMotion ? 1 : 0,
                 profile.UpdatedAtUtc.ToString("O")
             },
             ct);

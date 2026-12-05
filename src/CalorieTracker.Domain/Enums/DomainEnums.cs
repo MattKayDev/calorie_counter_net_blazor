@@ -61,3 +61,23 @@ public enum NavButtonPlacement
     BottomMenu = 2,
     Hidden = 3
 }
+
+public enum PageTitleAlignment
+{
+    Left = 0,
+    Center = 1
+}
+
+public enum BottomNavIconSize
+{
+    Small = 0,
+    Default = 1,
+    Large = 2
+}
+
+public enum TextScale
+{
+    Default = 0,
+    Large = 1,
+    ExtraLarge = 2
+}

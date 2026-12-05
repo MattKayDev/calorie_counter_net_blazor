@@ -37,6 +37,11 @@ public sealed class AppLayoutState
     public bool ShowFoodsInBottomNav { get; private set; } = true;
     public NavButtonPlacement SettingsButtonPlacement { get; private set; } = NavButtonPlacement.TopLeft;
     public NavButtonPlacement CalendarButtonPlacement { get; private set; } = NavButtonPlacement.TopRight;
+    public PageTitleAlignment PageTitleAlignment { get; private set; } = PageTitleAlignment.Left;
+    public BottomNavIconSize BottomNavIconSize { get; private set; } = BottomNavIconSize.Default;
+    public TextScale TextScale { get; private set; } = TextScale.Default;
+    public bool HighContrast { get; private set; }
+    public bool ReduceMotion { get; private set; }
     public bool PendingOpenCalendar { get; private set; }
 
     public int BottomNavItemCount =>
@@ -44,6 +49,27 @@ public sealed class AppLayoutState
         + (ShowFoodsInBottomNav ? 1 : 0)
         + (SettingsButtonPlacement == NavButtonPlacement.BottomMenu ? 1 : 0)
         + (CalendarButtonPlacement == NavButtonPlacement.BottomMenu ? 1 : 0);
+
+    public int BottomNavIconPixels => BottomNavIconSize switch
+    {
+        BottomNavIconSize.Small => 16,
+        BottomNavIconSize.Large => 26,
+        _ => 20
+    };
+
+    public string BottomNavSizeClass => BottomNavIconSize switch
+    {
+        BottomNavIconSize.Small => "ct-nav-size-sm",
+        BottomNavIconSize.Large => "ct-nav-size-lg",
+        _ => string.Empty
+    };
+
+    public string TextScaleKey => TextScale switch
+    {
+        TextScale.Large => "large",
+        TextScale.ExtraLarge => "xlarge",
+        _ => "default"
+    };
 
     public event Action? Changed;
     public event Action? OpenCalendarRequested;
@@ -60,12 +86,22 @@ public sealed class AppLayoutState
         profile.NormalizeNavigationLayout();
         var changed = ShowFoodsInBottomNav != profile.ShowFoodsInBottomNav
             || SettingsButtonPlacement != profile.SettingsButtonPlacement
-            || CalendarButtonPlacement != profile.CalendarButtonPlacement;
+            || CalendarButtonPlacement != profile.CalendarButtonPlacement
+            || PageTitleAlignment != profile.PageTitleAlignment
+            || BottomNavIconSize != profile.BottomNavIconSize
+            || TextScale != profile.TextScale
+            || HighContrast != profile.HighContrast
+            || ReduceMotion != profile.ReduceMotion;
         if (!changed) return;
 
         ShowFoodsInBottomNav = profile.ShowFoodsInBottomNav;
         SettingsButtonPlacement = profile.SettingsButtonPlacement;
         CalendarButtonPlacement = profile.CalendarButtonPlacement;
+        PageTitleAlignment = profile.PageTitleAlignment;
+        BottomNavIconSize = profile.BottomNavIconSize;
+        TextScale = profile.TextScale;
+        HighContrast = profile.HighContrast;
+        ReduceMotion = profile.ReduceMotion;
         Changed?.Invoke();
     }
 

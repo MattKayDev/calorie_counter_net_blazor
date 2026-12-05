@@ -520,6 +520,11 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
             w.WriteBoolean("show_foods_in_bottom_nav", p.ShowFoodsInBottomNav);
             w.WriteNumber("settings_button_placement", (int)p.SettingsButtonPlacement);
             w.WriteNumber("calendar_button_placement", (int)p.CalendarButtonPlacement);
+            w.WriteNumber("page_title_alignment", (int)p.PageTitleAlignment);
+            w.WriteNumber("bottom_nav_icon_size", (int)p.BottomNavIconSize);
+            w.WriteNumber("text_scale", (int)p.TextScale);
+            w.WriteBoolean("high_contrast", p.HighContrast);
+            w.WriteBoolean("reduce_motion", p.ReduceMotion);
             w.WriteString("updated_at_utc", FormatUtc(p.UpdatedAtUtc));
             w.WriteEndObject();
             w.WriteEndArray();
@@ -716,6 +721,11 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
             ShowFoodsInBottomNav = GetBool(r, "show_foods_in_bottom_nav", true),
             SettingsButtonPlacement = (NavButtonPlacement)GetInt(r, "settings_button_placement", (int)NavButtonPlacement.TopLeft),
             CalendarButtonPlacement = (NavButtonPlacement)GetInt(r, "calendar_button_placement", (int)NavButtonPlacement.TopRight),
+            PageTitleAlignment = (PageTitleAlignment)GetInt(r, "page_title_alignment", (int)PageTitleAlignment.Left),
+            BottomNavIconSize = (BottomNavIconSize)GetInt(r, "bottom_nav_icon_size", (int)BottomNavIconSize.Default),
+            TextScale = (TextScale)GetInt(r, "text_scale", (int)TextScale.Default),
+            HighContrast = GetBool(r, "high_contrast", false),
+            ReduceMotion = GetBool(r, "reduce_motion", false),
             UpdatedAtUtc = GetDateTimeUtc(r, "updated_at_utc")
         };
     }

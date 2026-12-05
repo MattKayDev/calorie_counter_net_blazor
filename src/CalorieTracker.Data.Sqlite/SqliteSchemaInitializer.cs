@@ -51,6 +51,11 @@ public sealed class PersonalSqliteSchemaInitializer
                 ShowFoodsInBottomNav INTEGER NOT NULL DEFAULT 1,
                 SettingsButtonPlacement INTEGER NOT NULL DEFAULT 0,
                 CalendarButtonPlacement INTEGER NOT NULL DEFAULT 1,
+                PageTitleAlignment INTEGER NOT NULL DEFAULT 0,
+                BottomNavIconSize INTEGER NOT NULL DEFAULT 1,
+                TextScale INTEGER NOT NULL DEFAULT 0,
+                HighContrast INTEGER NOT NULL DEFAULT 0,
+                ReduceMotion INTEGER NOT NULL DEFAULT 0,
                 UpdatedAtUtc TEXT NOT NULL
             );
             """, null, ct);
@@ -174,6 +179,11 @@ public sealed class PersonalSqliteSchemaInitializer
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "ShowFoodsInBottomNav", "INTEGER NOT NULL DEFAULT 1", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "SettingsButtonPlacement", "INTEGER NOT NULL DEFAULT 0", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "CalendarButtonPlacement", "INTEGER NOT NULL DEFAULT 1", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "PageTitleAlignment", "INTEGER NOT NULL DEFAULT 0", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "BottomNavIconSize", "INTEGER NOT NULL DEFAULT 1", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "TextScale", "INTEGER NOT NULL DEFAULT 0", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "HighContrast", "INTEGER NOT NULL DEFAULT 0", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "ReduceMotion", "INTEGER NOT NULL DEFAULT 0", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "FoodLogEntries", "MeasurementUnit", "TEXT NOT NULL DEFAULT 'g'", ct);
 
         // Seed default meal slots if none exist (epoch timestamp so real cloud slots always win on first sign-in)
