@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <AppVersion>0.5.0.18</AppVersion>
+    <AppVersion>0.5.0.19</AppVersion>
     <Version>$(AppVersion)</Version>
     <AssemblyVersion>$(AppVersion)</AssemblyVersion>
     <FileVersion>$(AppVersion)</FileVersion>

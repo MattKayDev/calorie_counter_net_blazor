@@ -67,6 +67,7 @@
 
     private readonly string _elementId = $"barcode-reader-{Guid.NewGuid():N}";
     private bool _started;
+    private bool _closing;
     private bool _iosTipChecked;
     private bool _showIosCameraTip;
     private bool _iosCameraTipExpanded;
@@ -75,7 +76,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (IsOpen && !_started)
+        if (IsOpen && !_started && !_closing)
         {
             // Mark started synchronously BEFORE any await so concurrent renders cannot start two camera streams
             _started = true;
@@ -88,9 +89,8 @@
                 if (_showIosCameraTip) StateHasChanged();
             }
 
-            if (!IsOpen || !_started)
+            if (!IsOpen || _closing)
             {
-                _started = false;
                 return;
             }
 
@@ -107,6 +107,7 @@
             }
             catch (Exception ex)
             {
+                if (_closing || !IsOpen) return;
                 _error = $"Camera unavailable ({ex.Message}). You can type the barcode below instead.";
                 if (await PwaInstall.IsIosWebAsync())
                 {
@@ -116,10 +117,15 @@
                 StateHasChanged();
             }
         }
-        else if (!IsOpen && _started)
+        else if (!IsOpen && (_started || _closing))
         {
+            var wasStarted = _started;
             _started = false;
-            await Scanner.StopAsync();
+            _closing = false;
+            if (wasStarted)
+            {
+                await Scanner.StopAsync();
+            }
         }
     }
 
@@ -132,18 +138,19 @@
 
     private async Task SubmitManualAsync()
     {
-        if (string.IsNullOrWhiteSpace(_manualCode)) return;
+        if (string.IsNullOrWhiteSpace(_manualCode) || _closing) return;
+        _closing = true;
         var code = _manualCode.Trim();
         _manualCode = string.Empty;
         await Scanner.StopAsync();
-        _started = false;
         await OnBarcodeScanned.InvokeAsync(code);
         await OnClose.InvokeAsync();
     }
 
     private async Task CloseAsync()
     {
-        _started = false;
+        if (_closing) return;
+        _closing = true;
         await Scanner.StopAsync();
         await OnClose.InvokeAsync();
     }
