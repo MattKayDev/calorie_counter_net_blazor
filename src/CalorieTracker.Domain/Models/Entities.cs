@@ -38,6 +38,12 @@ public sealed class UserProfile
 
     public void NormalizeNavigationLayout()
     {
+        // Settings must always be visible somewhere
+        if (SettingsButtonPlacement == NavButtonPlacement.Hidden)
+        {
+            SettingsButtonPlacement = NavButtonPlacement.TopLeft;
+        }
+
         // Top-left can hold at most 1 button; Settings takes priority if both are TopLeft
         if (SettingsButtonPlacement == NavButtonPlacement.TopLeft && CalendarButtonPlacement == NavButtonPlacement.TopLeft)
         {

@@ -1920,5 +1920,14 @@ public class SqliteRepositoryAndLookupTests
         Assert.Equal(4, reloaded.BottomNavItemCount);
         Assert.Equal(NavButtonPlacement.BottomMenu, reloaded.SettingsButtonPlacement);
         Assert.Equal(NavButtonPlacement.TopRight, reloaded.CalendarButtonPlacement);
+
+        // Calendar can be hidden, but Settings can never be hidden
+        reloaded.CalendarButtonPlacement = NavButtonPlacement.Hidden;
+        reloaded.SettingsButtonPlacement = NavButtonPlacement.Hidden;
+        await profileRepo.SaveAsync(reloaded);
+
+        var reloaded2 = await profileRepo.GetOrCreateAsync();
+        Assert.Equal(NavButtonPlacement.Hidden, reloaded2.CalendarButtonPlacement);
+        Assert.Equal(NavButtonPlacement.TopLeft, reloaded2.SettingsButtonPlacement);
     }
 }

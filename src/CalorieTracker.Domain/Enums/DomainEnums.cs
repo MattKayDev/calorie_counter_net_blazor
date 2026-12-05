@@ -58,5 +58,6 @@ public enum NavButtonPlacement
 {
     TopLeft = 0,
     TopRight = 1,
-    BottomMenu = 2
+    BottomMenu = 2,
+    Hidden = 3
 }
