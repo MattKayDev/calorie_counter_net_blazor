@@ -305,12 +305,19 @@
     };
 
     window.pwaInstallBridge = {
-        isIosSafariNonStandalone: function () {
+        isIosDevice: function () {
             try {
                 const ua = navigator.userAgent || '';
-                const isIosDevice = /iPad|iPhone|iPod/.test(ua)
+                return /iPad|iPhone|iPod/.test(ua)
                     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-                if (!isIosDevice) return false;
+            } catch {
+                return false;
+            }
+        },
+        isIosSafariNonStandalone: function () {
+            try {
+                if (!this.isIosDevice()) return false;
+                const ua = navigator.userAgent || '';
 
                 // Exclude third-party iOS browsers where Add to Home Screen works differently or isn't Safari
                 const isOtherIosBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua);

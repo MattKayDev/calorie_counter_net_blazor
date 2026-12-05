@@ -1,4 +1,5 @@
 @inject IBarcodeScannerService Scanner
+@inject IPwaInstallService PwaInstall
 @implements IAsyncDisposable
 
 @if (IsOpen)
@@ -19,6 +20,34 @@
 
                 <div id="@_elementId" class="ct-scanner-box"></div>
 
+                @if (_showIosCameraTip)
+                {
+                    <div style="margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--ct-surface-muted); font-size:0.8rem;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                            <button type="button" class="ct-link-btn" style="font-size:0.8rem; text-align:left;"
+                                    @onclick="() => _iosCameraTipExpanded = !_iosCameraTipExpanded">
+                                iPhone asking for camera every time? @(_iosCameraTipExpanded ? "Hide steps" : "How to allow")
+                            </button>
+                            <button type="button" class="ct-icon-btn" title="Dismiss tip" aria-label="Dismiss tip"
+                                    @onclick="DismissIosCameraTipAsync">
+                                <AppIcon Name="@AppIcons.Close" Size="14" />
+                            </button>
+                        </div>
+
+                        @if (_iosCameraTipExpanded)
+                        {
+                            <ol class="ct-muted" style="margin:8px 0 6px; padding-left:18px; line-height:1.5;">
+                                <li>Open iPhone <strong>Settings</strong></li>
+                                <li>Tap <strong>Apps → Safari → Camera</strong> <em>(or <strong>Safari → Camera</strong> on iOS 17 &amp; earlier)</em></li>
+                                <li>Select <strong>Allow</strong></li>
+                            </ol>
+                            <button type="button" class="ct-btn ct-btn-outline ct-btn-sm" @onclick="DismissIosCameraTipAsync">
+                                Got it, hide this tip
+                            </button>
+                        }
+                    </div>
+                }
+
                 <div style="margin-top:14px;">
                     <label class="ct-label">Or enter barcode number manually</label>
                     <div style="display:flex; gap:8px; margin-top:4px;">
@@ -38,11 +67,21 @@
 
     private readonly string _elementId = $"barcode-reader-{Guid.NewGuid():N}";
     private bool _started;
+    private bool _iosTipChecked;
+    private bool _showIosCameraTip;
+    private bool _iosCameraTipExpanded;
     private string _manualCode = string.Empty;
     private string? _error;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (IsOpen && !_iosTipChecked)
+        {
+            _iosTipChecked = true;
+            _showIosCameraTip = await PwaInstall.ShouldShowIosCameraTipAsync();
+            if (_showIosCameraTip) StateHasChanged();
+        }
+
         if (IsOpen && !_started)
         {
             _started = true;
@@ -61,6 +100,11 @@
             catch (Exception ex)
             {
                 _error = $"Camera unavailable ({ex.Message}). You can type the barcode below instead.";
+                if (await PwaInstall.IsIosWebAsync())
+                {
+                    _showIosCameraTip = true;
+                    _iosCameraTipExpanded = true;
+                }
                 StateHasChanged();
             }
         }
@@ -69,6 +113,13 @@
             _started = false;
             await Scanner.StopAsync();
         }
+    }
+
+    private async Task DismissIosCameraTipAsync()
+    {
+        _showIosCameraTip = false;
+        _iosCameraTipExpanded = false;
+        await PwaInstall.DismissIosCameraTipAsync();
     }
 
     private async Task SubmitManualAsync()
