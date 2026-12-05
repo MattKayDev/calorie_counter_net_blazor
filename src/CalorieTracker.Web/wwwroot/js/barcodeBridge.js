@@ -117,13 +117,15 @@
                 const reg = await navigator.serviceWorker.getRegistration();
                 if (!reg) return;
 
+                let allowNotify = !!window.__ctHadInitialController;
                 const notify = () => {
+                    if (!allowNotify) return;
                     try {
                         Promise.resolve(dotNetRef.invokeMethodAsync('OnUpdateReady')).catch(() => { });
                     } catch { }
                 };
 
-                if (reg.waiting) {
+                if (reg.waiting && allowNotify) {
                     notify();
                 }
 
@@ -131,16 +133,16 @@
                     const installing = reg.installing;
                     if (!installing) return;
                     installing.addEventListener('statechange', () => {
-                        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+                        if (installing.state === 'installed' && navigator.serviceWorker.controller && allowNotify) {
                             notify();
                         }
                     });
                 });
 
-                // Check once on load and whenever the user returns to the PWA
-                reg.update().catch(() => { });
+                // On first-ever load, ignore the initial SW activation; only watch for *future* updates when returning to the app
                 document.addEventListener('visibilitychange', () => {
                     if (document.visibilityState === 'visible') {
+                        allowNotify = true;
                         reg.update().catch(() => { });
                     }
                 });
