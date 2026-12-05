@@ -525,6 +525,8 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
             w.WriteNumber("text_scale", (int)p.TextScale);
             w.WriteBoolean("high_contrast", p.HighContrast);
             w.WriteBoolean("reduce_motion", p.ReduceMotion);
+            w.WriteNumber("seasonal_theme_mode", (int)p.SeasonalThemeMode);
+            w.WriteNumber("manual_seasonal_theme", (int)p.ManualSeasonalTheme);
             w.WriteString("updated_at_utc", FormatUtc(p.UpdatedAtUtc));
             w.WriteEndObject();
             w.WriteEndArray();
@@ -726,6 +728,8 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
             TextScale = (TextScale)GetInt(r, "text_scale", (int)TextScale.Default),
             HighContrast = GetBool(r, "high_contrast", false),
             ReduceMotion = GetBool(r, "reduce_motion", false),
+            SeasonalThemeMode = (SeasonalThemeMode)GetInt(r, "seasonal_theme_mode", (int)SeasonalThemeMode.Off),
+            ManualSeasonalTheme = (SeasonalTheme)GetInt(r, "manual_seasonal_theme", (int)SeasonalTheme.Christmas),
             UpdatedAtUtc = GetDateTimeUtc(r, "updated_at_utc")
         };
     }

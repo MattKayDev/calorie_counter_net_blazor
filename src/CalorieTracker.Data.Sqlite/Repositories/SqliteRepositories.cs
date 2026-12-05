@@ -54,6 +54,8 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 TextScale = (TextScale)RowReader.GetInt(r, "TextScale", (int)TextScale.Default),
                 HighContrast = RowReader.GetInt(r, "HighContrast", 0) != 0,
                 ReduceMotion = RowReader.GetInt(r, "ReduceMotion", 0) != 0,
+                SeasonalThemeMode = (SeasonalThemeMode)RowReader.GetInt(r, "SeasonalThemeMode", (int)SeasonalThemeMode.Off),
+                ManualSeasonalTheme = (SeasonalTheme)RowReader.GetInt(r, "ManualSeasonalTheme", (int)SeasonalTheme.Christmas),
                 UpdatedAtUtc = RowReader.GetDateTime(r, "UpdatedAtUtc")
             };
         }
@@ -81,8 +83,9 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 SugarGoalG, SaltGoalG, FibreGoalG, HeightCm, AgeYears, BiologicalSex, ActivityLevel,
                 GoalWeightKg, WeeklyWeightChangeKg, DailyWaterGoalMl, ThemeMode, ColorScheme, UnitSystem,
                 PinCalorieSummary, SummaryStyle, ShowFoodsInBottomNav, SettingsButtonPlacement, CalendarButtonPlacement,
-                PageTitleAlignment, BottomNavIconSize, TextScale, HighContrast, ReduceMotion, UpdatedAtUtc
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                PageTitleAlignment, BottomNavIconSize, TextScale, HighContrast, ReduceMotion,
+                SeasonalThemeMode, ManualSeasonalTheme, UpdatedAtUtc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(Id) DO UPDATE SET
                 DailyCalorieGoal = excluded.DailyCalorieGoal,
                 ProteinGoalG = excluded.ProteinGoalG,
@@ -112,6 +115,8 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 TextScale = excluded.TextScale,
                 HighContrast = excluded.HighContrast,
                 ReduceMotion = excluded.ReduceMotion,
+                SeasonalThemeMode = excluded.SeasonalThemeMode,
+                ManualSeasonalTheme = excluded.ManualSeasonalTheme,
                 UpdatedAtUtc = excluded.UpdatedAtUtc;
             """,
             new object?[]
@@ -125,6 +130,7 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 (int)profile.SettingsButtonPlacement, (int)profile.CalendarButtonPlacement,
                 (int)profile.PageTitleAlignment, (int)profile.BottomNavIconSize, (int)profile.TextScale,
                 profile.HighContrast ? 1 : 0, profile.ReduceMotion ? 1 : 0,
+                (int)profile.SeasonalThemeMode, (int)profile.ManualSeasonalTheme,
                 profile.UpdatedAtUtc.ToString("O")
             },
             ct);

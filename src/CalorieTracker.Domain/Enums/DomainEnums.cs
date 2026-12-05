@@ -81,3 +81,25 @@ public enum TextScale
     Large = 1,
     ExtraLarge = 2
 }
+
+public enum SeasonalThemeMode
+{
+    Off = 0,
+    SeasonsOnly = 1,
+    AllSeasonal = 2,
+    Manual = 3
+}
+
+public enum SeasonalTheme
+{
+    None = 0,
+    Spring = 1,
+    Summer = 2,
+    Autumn = 3,
+    Winter = 4,
+    NewYear = 5,
+    Valentines = 6,
+    Easter = 7,
+    Halloween = 8,
+    Christmas = 9
+}

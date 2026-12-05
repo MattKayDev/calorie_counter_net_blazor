@@ -1291,6 +1291,151 @@ html, body {
     cursor: not-allowed;
 }
 
+/* Seasonal & Holiday Themes (Light + Dark overrides) */
+.ct-shell[data-seasonal="spring"] {
+    --ct-bg: #f1fbf4;
+    --ct-green: #16a34a;
+    --ct-green-light: #dcfce7;
+    --ct-green-dark: #15803d;
+    --ct-topbar-bg: #15803d;
+    --ct-focus-ring: rgba(22, 163, 74, 0.2);
+}
+[data-theme="dark"] .ct-shell[data-seasonal="spring"] {
+    --ct-bg: #0c1711;
+    --ct-green: #4ade80;
+    --ct-green-light: rgba(74, 222, 128, 0.16);
+    --ct-green-dark: #86efac;
+    --ct-topbar-bg: #14532d;
+}
+
+.ct-shell[data-seasonal="summer"] {
+    --ct-bg: #f1f9fe;
+    --ct-green: #0284c7;
+    --ct-green-light: #e0f2fe;
+    --ct-green-dark: #0369a1;
+    --ct-topbar-bg: #0284c7;
+    --ct-focus-ring: rgba(2, 132, 199, 0.2);
+}
+[data-theme="dark"] .ct-shell[data-seasonal="summer"] {
+    --ct-bg: #0b1620;
+    --ct-green: #38bdf8;
+    --ct-green-light: rgba(56, 189, 248, 0.18);
+    --ct-green-dark: #7dd3fc;
+    --ct-topbar-bg: #075985;
+}
+
+.ct-shell[data-seasonal="autumn"] {
+    --ct-bg: #fdf6ef;
+    --ct-green: #c2410c;
+    --ct-green-light: #ffedd5;
+    --ct-green-dark: #9a3412;
+    --ct-topbar-bg: #b45309;
+    --ct-focus-ring: rgba(194, 65, 12, 0.2);
+}
+[data-theme="dark"] .ct-shell[data-seasonal="autumn"] {
+    --ct-bg: #1a120c;
+    --ct-green: #fb923c;
+    --ct-green-light: rgba(251, 146, 60, 0.18);
+    --ct-green-dark: #fdba74;
+    --ct-topbar-bg: #7c2d12;
+}
+
+.ct-shell[data-seasonal="winter"] {
+    --ct-bg: #f1f6fc;
+    --ct-green: #0369a1;
+    --ct-green-light: #e0f2fe;
+    --ct-green-dark: #0c4a6e;
+    --ct-topbar-bg: #1e3a5f;
+    --ct-focus-ring: rgba(3, 105, 161, 0.2);
+}
+[data-theme="dark"] .ct-shell[data-seasonal="winter"] {
+    --ct-bg: #0b131e;
+    --ct-green: #7dd3fc;
+    --ct-green-light: rgba(125, 211, 252, 0.16);
+    --ct-green-dark: #bae6fd;
+    --ct-topbar-bg: #0f2942;
+}
+
+.ct-shell[data-seasonal="new-year"] {
+    --ct-bg: #f8f7f2;
+    --ct-green: #b45309;
+    --ct-green-light: #fef3c7;
+    --ct-green-dark: #92400e;
+    --ct-topbar-bg: #1e293b;
+    --ct-focus-ring: rgba(217, 119, 6, 0.22);
+}
+[data-theme="dark"] .ct-shell[data-seasonal="new-year"] {
+    --ct-bg: #0c1018;
+    --ct-green: #fbbf24;
+    --ct-green-light: rgba(251, 191, 36, 0.16);
+    --ct-green-dark: #fde68a;
+    --ct-topbar-bg: #0f172a;
+}
+
+.ct-shell[data-seasonal="valentines"] {
+    --ct-bg: #fff2f5;
+    --ct-green: #e11d48;
+    --ct-green-light: #ffe4e6;
+    --ct-green-dark: #be123c;
+    --ct-topbar-bg: #be123c;
+    --ct-focus-ring: rgba(225, 29, 72, 0.2);
+}
+[data-theme="dark"] .ct-shell[data-seasonal="valentines"] {
+    --ct-bg: #1b0e14;
+    --ct-green: #fb7185;
+    --ct-green-light: rgba(251, 113, 133, 0.18);
+    --ct-green-dark: #fda4af;
+    --ct-topbar-bg: #881337;
+}
+
+.ct-shell[data-seasonal="easter"] {
+    --ct-bg: #f8f4ff;
+    --ct-green: #7e22ce;
+    --ct-green-light: #f3e8ff;
+    --ct-green-dark: #6b21a8;
+    --ct-topbar-bg: #7e22ce;
+    --ct-focus-ring: rgba(126, 34, 206, 0.2);
+}
+[data-theme="dark"] .ct-shell[data-seasonal="easter"] {
+    --ct-bg: #151020;
+    --ct-green: #c084fc;
+    --ct-green-light: rgba(192, 132, 252, 0.18);
+    --ct-green-dark: #d8b4fe;
+    --ct-topbar-bg: #581c87;
+}
+
+.ct-shell[data-seasonal="halloween"] {
+    --ct-bg: #f8f4fc;
+    --ct-green: #ea580c;
+    --ct-green-light: #ffedd5;
+    --ct-green-dark: #c2410c;
+    --ct-topbar-bg: #3b0764;
+    --ct-focus-ring: rgba(234, 88, 12, 0.22);
+}
+[data-theme="dark"] .ct-shell[data-seasonal="halloween"] {
+    --ct-bg: #120c1a;
+    --ct-green: #fb923c;
+    --ct-green-light: rgba(251, 146, 60, 0.18);
+    --ct-green-dark: #fdba74;
+    --ct-topbar-bg: #2e1065;
+}
+
+.ct-shell[data-seasonal="christmas"] {
+    --ct-bg: #f3faf5;
+    --ct-green: #dc2626;
+    --ct-green-light: #fee2e2;
+    --ct-green-dark: #b91c1c;
+    --ct-topbar-bg: #166534;
+    --ct-focus-ring: rgba(220, 38, 38, 0.2);
+}
+[data-theme="dark"] .ct-shell[data-seasonal="christmas"] {
+    --ct-bg: #0c1610;
+    --ct-green: #f87171;
+    --ct-green-light: rgba(248, 113, 113, 0.18);
+    --ct-green-dark: #fca5a5;
+    --ct-topbar-bg: #14532d;
+}
+
 /* Accessibility: Text Scale, High Contrast & Reduce Motion */
 html:has(.ct-shell[data-text-scale="large"]) {
     font-size: 112%;

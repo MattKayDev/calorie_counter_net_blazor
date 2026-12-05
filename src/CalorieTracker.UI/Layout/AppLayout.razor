@@ -18,7 +18,8 @@
      data-title-align="@(LayoutState.PageTitleAlignment == PageTitleAlignment.Center ? "center" : "left")"
      data-text-scale="@LayoutState.TextScaleKey"
      data-contrast="@(LayoutState.HighContrast ? "high" : "normal")"
-     data-motion="@(LayoutState.ReduceMotion ? "reduce" : "normal")">
+     data-motion="@(LayoutState.ReduceMotion ? "reduce" : "normal")"
+     data-seasonal="@LayoutState.ActiveSeasonalCssKey">
     <main class="ct-shell-body">
         @Body
     </main>

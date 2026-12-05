@@ -33,6 +33,8 @@ public sealed class UserProfile
     public TextScale TextScale { get; set; } = TextScale.Default;
     public bool HighContrast { get; set; }
     public bool ReduceMotion { get; set; }
+    public SeasonalThemeMode SeasonalThemeMode { get; set; } = SeasonalThemeMode.Off;
+    public SeasonalTheme ManualSeasonalTheme { get; set; } = SeasonalTheme.Christmas;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 
     public int BottomNavItemCount =>

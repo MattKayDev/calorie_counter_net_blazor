@@ -56,6 +56,8 @@ public sealed class PersonalSqliteSchemaInitializer
                 TextScale INTEGER NOT NULL DEFAULT 0,
                 HighContrast INTEGER NOT NULL DEFAULT 0,
                 ReduceMotion INTEGER NOT NULL DEFAULT 0,
+                SeasonalThemeMode INTEGER NOT NULL DEFAULT 0,
+                ManualSeasonalTheme INTEGER NOT NULL DEFAULT 9,
                 UpdatedAtUtc TEXT NOT NULL
             );
             """, null, ct);
@@ -184,6 +186,8 @@ public sealed class PersonalSqliteSchemaInitializer
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "TextScale", "INTEGER NOT NULL DEFAULT 0", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "HighContrast", "INTEGER NOT NULL DEFAULT 0", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "ReduceMotion", "INTEGER NOT NULL DEFAULT 0", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "SeasonalThemeMode", "INTEGER NOT NULL DEFAULT 0", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "ManualSeasonalTheme", "INTEGER NOT NULL DEFAULT 9", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "FoodLogEntries", "MeasurementUnit", "TEXT NOT NULL DEFAULT 'g'", ct);
 
         // Seed default meal slots if none exist (epoch timestamp so real cloud slots always win on first sign-in)

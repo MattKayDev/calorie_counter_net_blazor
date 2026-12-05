@@ -42,7 +42,14 @@ public sealed class AppLayoutState
     public TextScale TextScale { get; private set; } = TextScale.Default;
     public bool HighContrast { get; private set; }
     public bool ReduceMotion { get; private set; }
+    public SeasonalThemeMode SeasonalThemeMode { get; private set; } = SeasonalThemeMode.Off;
+    public SeasonalTheme ManualSeasonalTheme { get; private set; } = SeasonalTheme.Christmas;
     public bool PendingOpenCalendar { get; private set; }
+
+    public SeasonalTheme ActiveSeasonalTheme =>
+        SeasonalThemeResolver.Resolve(SeasonalThemeMode, ManualSeasonalTheme, DateOnly.FromDateTime(DateTime.Today));
+
+    public string ActiveSeasonalCssKey => SeasonalThemeResolver.ToCssKey(ActiveSeasonalTheme);
 
     public int BottomNavItemCount =>
         2
@@ -91,7 +98,9 @@ public sealed class AppLayoutState
             || BottomNavIconSize != profile.BottomNavIconSize
             || TextScale != profile.TextScale
             || HighContrast != profile.HighContrast
-            || ReduceMotion != profile.ReduceMotion;
+            || ReduceMotion != profile.ReduceMotion
+            || SeasonalThemeMode != profile.SeasonalThemeMode
+            || ManualSeasonalTheme != profile.ManualSeasonalTheme;
         if (!changed) return;
 
         ShowFoodsInBottomNav = profile.ShowFoodsInBottomNav;
@@ -102,6 +111,8 @@ public sealed class AppLayoutState
         TextScale = profile.TextScale;
         HighContrast = profile.HighContrast;
         ReduceMotion = profile.ReduceMotion;
+        SeasonalThemeMode = profile.SeasonalThemeMode;
+        ManualSeasonalTheme = profile.ManualSeasonalTheme;
         Changed?.Invoke();
     }
 

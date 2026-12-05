@@ -1945,4 +1945,45 @@ public class SqliteRepositoryAndLookupTests
         Assert.True(reloaded3.HighContrast);
         Assert.True(reloaded3.ReduceMotion);
     }
+
+    [Fact]
+    public async Task SeasonalThemes_ResolveHolidaysSeasonsAndPersistInSqlite()
+    {
+        // Off returns None
+        Assert.Equal(SeasonalTheme.None, SeasonalThemeResolver.Resolve(SeasonalThemeMode.Off, SeasonalTheme.Christmas, new DateOnly(2026, 12, 25)));
+
+        // Manual returns chosen theme regardless of date
+        Assert.Equal(SeasonalTheme.Halloween, SeasonalThemeResolver.Resolve(SeasonalThemeMode.Manual, SeasonalTheme.Halloween, new DateOnly(2026, 7, 15)));
+
+        // SeasonsOnly resolves meteorological seasons
+        Assert.Equal(SeasonalTheme.Spring, SeasonalThemeResolver.Resolve(SeasonalThemeMode.SeasonsOnly, SeasonalTheme.None, new DateOnly(2026, 4, 5)));
+        Assert.Equal(SeasonalTheme.Summer, SeasonalThemeResolver.Resolve(SeasonalThemeMode.SeasonsOnly, SeasonalTheme.None, new DateOnly(2026, 7, 10)));
+        Assert.Equal(SeasonalTheme.Autumn, SeasonalThemeResolver.Resolve(SeasonalThemeMode.SeasonsOnly, SeasonalTheme.None, new DateOnly(2026, 10, 31)));
+        Assert.Equal(SeasonalTheme.Winter, SeasonalThemeResolver.Resolve(SeasonalThemeMode.SeasonsOnly, SeasonalTheme.None, new DateOnly(2026, 12, 25)));
+
+        // AllSeasonal resolves holidays + falls back to season in between
+        Assert.Equal(SeasonalTheme.Christmas, SeasonalThemeResolver.Resolve(SeasonalThemeMode.AllSeasonal, SeasonalTheme.None, new DateOnly(2026, 12, 5)));
+        Assert.Equal(SeasonalTheme.NewYear, SeasonalThemeResolver.Resolve(SeasonalThemeMode.AllSeasonal, SeasonalTheme.None, new DateOnly(2026, 12, 31)));
+        Assert.Equal(SeasonalTheme.NewYear, SeasonalThemeResolver.Resolve(SeasonalThemeMode.AllSeasonal, SeasonalTheme.None, new DateOnly(2027, 1, 2)));
+        Assert.Equal(SeasonalTheme.Valentines, SeasonalThemeResolver.Resolve(SeasonalThemeMode.AllSeasonal, SeasonalTheme.None, new DateOnly(2026, 2, 14)));
+        Assert.Equal(new DateOnly(2026, 4, 5), SeasonalThemeResolver.GetEasterSunday(2026));
+        Assert.Equal(SeasonalTheme.Easter, SeasonalThemeResolver.Resolve(SeasonalThemeMode.AllSeasonal, SeasonalTheme.None, new DateOnly(2026, 4, 5)));
+        Assert.Equal(SeasonalTheme.Halloween, SeasonalThemeResolver.Resolve(SeasonalThemeMode.AllSeasonal, SeasonalTheme.None, new DateOnly(2026, 10, 31)));
+        Assert.Equal(SeasonalTheme.Summer, SeasonalThemeResolver.Resolve(SeasonalThemeMode.AllSeasonal, SeasonalTheme.None, new DateOnly(2026, 7, 20)));
+
+        // SQLite persistence
+        using var personalEngine = new InMemoryPersonalSqliteEngine();
+        var personalInit = new PersonalSqliteSchemaInitializer(personalEngine);
+        var profileRepo = new SqliteUserProfileRepository(personalEngine, personalInit);
+
+        var profile = await profileRepo.GetOrCreateAsync();
+        Assert.Equal(SeasonalThemeMode.Off, profile.SeasonalThemeMode);
+        profile.SeasonalThemeMode = SeasonalThemeMode.AllSeasonal;
+        profile.ManualSeasonalTheme = SeasonalTheme.Christmas;
+        await profileRepo.SaveAsync(profile);
+
+        var reloaded = await profileRepo.GetOrCreateAsync();
+        Assert.Equal(SeasonalThemeMode.AllSeasonal, reloaded.SeasonalThemeMode);
+        Assert.Equal(SeasonalTheme.Christmas, reloaded.ManualSeasonalTheme);
+    }
 }

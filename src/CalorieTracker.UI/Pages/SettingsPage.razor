@@ -291,6 +291,67 @@
                 }
             </div>
         </div>
+
+        <div class="ct-card">
+            @{
+                var resolvedSeasonal = SeasonalThemeResolver.Resolve(_profile.SeasonalThemeMode, _profile.ManualSeasonalTheme, DateOnly.FromDateTime(DateTime.Today));
+            }
+            <div class="ct-card-header" style="margin-bottom:6px;">
+                <h2 class="ct-card-title">Seasonal Themes</h2>
+                <span class="ct-badge @(resolvedSeasonal == SeasonalTheme.None ? "ct-badge-gray" : "ct-badge-green")">
+                    @(resolvedSeasonal == SeasonalTheme.None ? "Off" : SeasonalThemeResolver.GetDisplayName(resolvedSeasonal))
+                </span>
+            </div>
+            <div class="ct-muted" style="margin-bottom:12px;">
+                Automatically switch palettes for seasons or holidays (Christmas, New Year's, Valentine's, Easter, Summer, Halloween), or pick one manually.
+            </div>
+
+            <div class="ct-tabs" style="grid-template-columns: repeat(4, 1fr); margin-bottom:10px;">
+                <button type="button" class="ct-tab @(_profile.SeasonalThemeMode == SeasonalThemeMode.Off ? "active" : "")"
+                        @onclick="() => SetSeasonalThemeModeAsync(SeasonalThemeMode.Off)">
+                    Off
+                </button>
+                <button type="button" class="ct-tab @(_profile.SeasonalThemeMode == SeasonalThemeMode.SeasonsOnly ? "active" : "")"
+                        @onclick="() => SetSeasonalThemeModeAsync(SeasonalThemeMode.SeasonsOnly)">
+                    Seasons
+                </button>
+                <button type="button" class="ct-tab @(_profile.SeasonalThemeMode == SeasonalThemeMode.AllSeasonal ? "active" : "")"
+                        @onclick="() => SetSeasonalThemeModeAsync(SeasonalThemeMode.AllSeasonal)">
+                    All
+                </button>
+                <button type="button" class="ct-tab @(_profile.SeasonalThemeMode == SeasonalThemeMode.Manual ? "active" : "")"
+                        @onclick="() => SetSeasonalThemeModeAsync(SeasonalThemeMode.Manual)">
+                    Manual
+                </button>
+            </div>
+
+            @if (_profile.SeasonalThemeMode == SeasonalThemeMode.SeasonsOnly)
+            {
+                <div class="ct-muted" style="font-size:0.78rem;">
+                    Auto-applies <strong>Spring</strong>, <strong>Summer</strong>, <strong>Autumn</strong>, and <strong>Winter</strong> by date. Active today: <strong>@SeasonalThemeResolver.GetDisplayName(resolvedSeasonal)</strong>.
+                </div>
+            }
+            else if (_profile.SeasonalThemeMode == SeasonalThemeMode.AllSeasonal)
+            {
+                <div class="ct-muted" style="font-size:0.78rem;">
+                    Auto-applies holiday themes (<strong>Christmas</strong>, <strong>New Year's</strong>, <strong>Valentine's</strong>, <strong>Easter</strong>, <strong>Halloween</strong>) and falls back to the current season in between. Active today: <strong>@SeasonalThemeResolver.GetDisplayName(resolvedSeasonal)</strong>.
+                </div>
+            }
+            else if (_profile.SeasonalThemeMode == SeasonalThemeMode.Manual)
+            {
+                <div class="ct-swatch-grid" style="grid-template-columns: repeat(3, 1fr);">
+                    @foreach (var st in _seasonalThemeOptions)
+                    {
+                        <button type="button"
+                                class="ct-swatch @(_profile.ManualSeasonalTheme == st.Theme ? "active" : "")"
+                                @onclick="() => SetManualSeasonalThemeAsync(st.Theme)">
+                            <span class="ct-swatch-dot" style="background:linear-gradient(135deg, @st.PrimaryHex 50%, @st.AccentHex 50%);"></span>
+                            <span>@st.Label</span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
     }
     else if (_section == SettingsSection.AppearanceLayout)
     {
@@ -1809,6 +1870,19 @@
         (ColorScheme.Indigo, "Indigo", "#4f46e5")
     };
 
+    private static readonly (SeasonalTheme Theme, string Label, string PrimaryHex, string AccentHex)[] _seasonalThemeOptions =
+    {
+        (SeasonalTheme.Spring, "Spring", "#15803d", "#4ade80"),
+        (SeasonalTheme.Summer, "Summer", "#0284c7", "#38bdf8"),
+        (SeasonalTheme.Autumn, "Autumn", "#b45309", "#c2410c"),
+        (SeasonalTheme.Winter, "Winter", "#1e3a5f", "#7dd3fc"),
+        (SeasonalTheme.NewYear, "New Year's", "#1e293b", "#f59e0b"),
+        (SeasonalTheme.Valentines, "Valentine's", "#be123c", "#fb7185"),
+        (SeasonalTheme.Easter, "Easter", "#7e22ce", "#c084fc"),
+        (SeasonalTheme.Halloween, "Halloween", "#3b0764", "#ea580c"),
+        (SeasonalTheme.Christmas, "Christmas", "#166534", "#dc2626")
+    };
+
     protected override async Task OnInitializedAsync()
     {
         Auth.AuthStateChanged += HandleAuthOrConnectivityChanged;
@@ -2759,6 +2833,24 @@
     {
         if (_profile.ReduceMotion == enabled) return;
         _profile.ReduceMotion = enabled;
+        await ProfileRepo.SaveAsync(_profile);
+        LayoutState.ApplyFromProfile(_profile);
+        PersonalSync.RequestBackgroundSync();
+    }
+
+    private async Task SetSeasonalThemeModeAsync(SeasonalThemeMode mode)
+    {
+        if (_profile.SeasonalThemeMode == mode) return;
+        _profile.SeasonalThemeMode = mode;
+        await ProfileRepo.SaveAsync(_profile);
+        LayoutState.ApplyFromProfile(_profile);
+        PersonalSync.RequestBackgroundSync();
+    }
+
+    private async Task SetManualSeasonalThemeAsync(SeasonalTheme theme)
+    {
+        _profile.SeasonalThemeMode = SeasonalThemeMode.Manual;
+        _profile.ManualSeasonalTheme = theme;
         await ProfileRepo.SaveAsync(_profile);
         LayoutState.ApplyFromProfile(_profile);
         PersonalSync.RequestBackgroundSync();
