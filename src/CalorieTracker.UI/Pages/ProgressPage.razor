@@ -4,17 +4,28 @@
 @inject IBodyMeasurementRepository BodyRepo
 @inject IFoodLogRepository LogRepo
 @inject DiaryService Diary
+@inject AppLayoutState LayoutState
+@implements IDisposable
 
 <div class="ct-topbar">
     <div class="ct-topbar-row">
         <div class="ct-topbar-left">
-            <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+            @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.TopLeft)
+            {
+                <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+            }
             <div class="ct-brand">Body &amp; Progress</div>
         </div>
-        <button class="ct-cog-btn" title="Log Metrics" aria-label="Log Metrics"
-                @onclick="OpenLogModal">
-            <AppIcon Name="@AppIcons.Plus" Size="22" />
-        </button>
+        <div style="display:flex; align-items:center; gap:2px;">
+            <button class="ct-cog-btn" title="Log Metrics" aria-label="Log Metrics"
+                    @onclick="OpenLogModal">
+                <AppIcon Name="@AppIcons.Plus" Size="22" />
+            </button>
+            @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.TopRight)
+            {
+                <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+            }
+        </div>
     </div>
 </div>
 
@@ -345,7 +356,15 @@
 
     protected override async Task OnInitializedAsync()
     {
+        LayoutState.Changed += HandleLayoutChanged;
         await ReloadAsync();
+    }
+
+    private void HandleLayoutChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        LayoutState.Changed -= HandleLayoutChanged;
     }
 
     private async Task ReloadAsync()

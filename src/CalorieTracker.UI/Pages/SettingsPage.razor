@@ -283,19 +283,99 @@
                 </div>
             </div>
 
+        </div>
+
+        <div class="ct-card">
+            <div class="ct-card-header" style="margin-bottom:8px;">
+                <h2 class="ct-card-title">Navigation &amp; Buttons</h2>
+                <span class="ct-badge @(_profile.BottomNavItemCount >= 4 ? "ct-badge-amber" : "ct-badge-gray")">
+                    Bottom menu: @_profile.BottomNavItemCount / 4
+                </span>
+            </div>
+            <div class="ct-muted" style="margin-bottom:14px;">
+                Choose where Settings, Calendar, and Foods appear. Top Left holds 1 button; Top Right can hold both; Bottom Menu holds up to 4 items.
+            </div>
+
+            @{
+                var bottomFull = _profile.BottomNavItemCount >= 4;
+                var settingsTopLeftBlocked = _profile.CalendarButtonPlacement == NavButtonPlacement.TopLeft;
+                var settingsBottomBlocked = _profile.SettingsButtonPlacement != NavButtonPlacement.BottomMenu && bottomFull;
+                var calendarTopLeftBlocked = _profile.SettingsButtonPlacement == NavButtonPlacement.TopLeft;
+                var calendarBottomBlocked = _profile.CalendarButtonPlacement != NavButtonPlacement.BottomMenu && bottomFull;
+                var foodsBottomBlocked = !_profile.ShowFoodsInBottomNav && bottomFull;
+            }
+
+            <div style="margin-bottom:14px;">
+                <div style="font-weight:700; font-size:0.9rem; margin-bottom:2px;">Settings Button</div>
+                <div class="ct-muted" style="font-size:0.78rem; margin-bottom:8px;">Always visible in one location</div>
+                <div class="ct-tabs ct-tabs-3">
+                    <button type="button"
+                            class="ct-tab @(_profile.SettingsButtonPlacement == NavButtonPlacement.TopLeft ? "active" : "")"
+                            disabled="@settingsTopLeftBlocked"
+                            title="@(settingsTopLeftBlocked ? "Top Left is used by Calendar" : "Place Settings in Top Left")"
+                            @onclick="() => SetSettingsPlacementAsync(NavButtonPlacement.TopLeft)">
+                        Top Left
+                    </button>
+                    <button type="button"
+                            class="ct-tab @(_profile.SettingsButtonPlacement == NavButtonPlacement.TopRight ? "active" : "")"
+                            @onclick="() => SetSettingsPlacementAsync(NavButtonPlacement.TopRight)">
+                        Top Right
+                    </button>
+                    <button type="button"
+                            class="ct-tab @(_profile.SettingsButtonPlacement == NavButtonPlacement.BottomMenu ? "active" : "")"
+                            disabled="@settingsBottomBlocked"
+                            title="@(settingsBottomBlocked ? "Bottom menu is full (max 4 items)" : "Place Settings in Bottom Menu")"
+                            @onclick="() => SetSettingsPlacementAsync(NavButtonPlacement.BottomMenu)">
+                        Bottom Menu
+                    </button>
+                </div>
+            </div>
+
+            <div class="ct-setting-divider"></div>
+
+            <div style="margin-bottom:14px;">
+                <div style="font-weight:700; font-size:0.9rem; margin-bottom:2px;">Calendar Button</div>
+                <div class="ct-muted" style="font-size:0.78rem; margin-bottom:8px;">Quick access to your diary history</div>
+                <div class="ct-tabs ct-tabs-3">
+                    <button type="button"
+                            class="ct-tab @(_profile.CalendarButtonPlacement == NavButtonPlacement.TopLeft ? "active" : "")"
+                            disabled="@calendarTopLeftBlocked"
+                            title="@(calendarTopLeftBlocked ? "Top Left is used by Settings" : "Place Calendar in Top Left")"
+                            @onclick="() => SetCalendarPlacementAsync(NavButtonPlacement.TopLeft)">
+                        Top Left
+                    </button>
+                    <button type="button"
+                            class="ct-tab @(_profile.CalendarButtonPlacement == NavButtonPlacement.TopRight ? "active" : "")"
+                            @onclick="() => SetCalendarPlacementAsync(NavButtonPlacement.TopRight)">
+                        Top Right
+                    </button>
+                    <button type="button"
+                            class="ct-tab @(_profile.CalendarButtonPlacement == NavButtonPlacement.BottomMenu ? "active" : "")"
+                            disabled="@calendarBottomBlocked"
+                            title="@(calendarBottomBlocked ? "Bottom menu is full (max 4 items)" : "Place Calendar in Bottom Menu")"
+                            @onclick="() => SetCalendarPlacementAsync(NavButtonPlacement.BottomMenu)">
+                        Bottom Menu
+                    </button>
+                </div>
+            </div>
+
             <div class="ct-setting-divider"></div>
 
             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
                 <div style="flex:1; min-width:160px;">
-                    <h2 class="ct-card-title">Foods in Bottom Menu</h2>
-                    <div class="ct-muted">Always accessible from the Settings menu</div>
+                    <div style="font-weight:700; font-size:0.9rem;">Foods in Bottom Menu</div>
+                    <div class="ct-muted" style="font-size:0.78rem;">Always accessible from Settings → Food Library</div>
                 </div>
-                <div class="ct-tabs" style="width:190px; flex-shrink:0;">
-                    <button type="button" class="ct-tab @(_profile.ShowFoodsInBottomNav ? "active" : "")"
+                <div class="ct-tabs" style="width:180px; flex-shrink:0;">
+                    <button type="button"
+                            class="ct-tab @(_profile.ShowFoodsInBottomNav ? "active" : "")"
+                            disabled="@foodsBottomBlocked"
+                            title="@(foodsBottomBlocked ? "Bottom menu is full (max 4 items)" : "Show Foods in Bottom Menu")"
                             @onclick="() => SetShowFoodsInBottomNavAsync(true)">
                         Show
                     </button>
-                    <button type="button" class="ct-tab @(!_profile.ShowFoodsInBottomNav ? "active" : "")"
+                    <button type="button"
+                            class="ct-tab @(!_profile.ShowFoodsInBottomNav ? "active" : "")"
                             @onclick="() => SetShowFoodsInBottomNavAsync(false)">
                         Hide
                     </button>
@@ -1607,7 +1687,7 @@
     private async Task ReloadAsync()
     {
         _profile = await ProfileRepo.GetOrCreateAsync();
-        LayoutState.SetShowFoodsInBottomNav(_profile.ShowFoodsInBottomNav);
+        LayoutState.ApplyFromProfile(_profile);
         var allSlots = await SlotRepo.GetAllAsync(includeArchived: true);
         _slots = allSlots.Where(s => !s.IsArchived).ToList();
         _waterEnabled = allSlots.Any(s => s.IsWaterTracker && !s.IsArchived);
@@ -2411,9 +2491,43 @@
 
     private async Task SetShowFoodsInBottomNavAsync(bool show)
     {
+        if (show && !_profile.ShowFoodsInBottomNav && _profile.BottomNavItemCount >= 4)
+            return;
+
         _profile.ShowFoodsInBottomNav = show;
+        _profile.NormalizeNavigationLayout();
         await ProfileRepo.SaveAsync(_profile);
-        LayoutState.SetShowFoodsInBottomNav(show);
+        LayoutState.ApplyFromProfile(_profile);
+        PersonalSync.RequestBackgroundSync();
+    }
+
+    private async Task SetSettingsPlacementAsync(NavButtonPlacement placement)
+    {
+        if (_profile.SettingsButtonPlacement == placement) return;
+        if (placement == NavButtonPlacement.TopLeft && _profile.CalendarButtonPlacement == NavButtonPlacement.TopLeft)
+            return;
+        if (placement == NavButtonPlacement.BottomMenu && _profile.BottomNavItemCount >= 4)
+            return;
+
+        _profile.SettingsButtonPlacement = placement;
+        _profile.NormalizeNavigationLayout();
+        await ProfileRepo.SaveAsync(_profile);
+        LayoutState.ApplyFromProfile(_profile);
+        PersonalSync.RequestBackgroundSync();
+    }
+
+    private async Task SetCalendarPlacementAsync(NavButtonPlacement placement)
+    {
+        if (_profile.CalendarButtonPlacement == placement) return;
+        if (placement == NavButtonPlacement.TopLeft && _profile.SettingsButtonPlacement == NavButtonPlacement.TopLeft)
+            return;
+        if (placement == NavButtonPlacement.BottomMenu && _profile.BottomNavItemCount >= 4)
+            return;
+
+        _profile.CalendarButtonPlacement = placement;
+        _profile.NormalizeNavigationLayout();
+        await ProfileRepo.SaveAsync(_profile);
+        LayoutState.ApplyFromProfile(_profile);
         PersonalSync.RequestBackgroundSync();
     }
 

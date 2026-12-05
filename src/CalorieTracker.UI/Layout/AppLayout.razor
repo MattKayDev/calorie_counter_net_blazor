@@ -11,6 +11,7 @@
 @inject IFoodLogRepository LogRepo
 @inject IBodyMeasurementRepository BodyRepo
 @inject AppLayoutState LayoutState
+@inject NavigationManager Nav
 @implements IDisposable
 
 <div class="ct-shell">
@@ -58,7 +59,7 @@
         </div>
     }
 
-    <nav class="ct-bottom-nav @(LayoutState.ShowFoodsInBottomNav ? "" : "ct-bottom-nav-2")" aria-label="Main navigation">
+    <nav class="ct-bottom-nav ct-bottom-nav-@LayoutState.BottomNavItemCount" aria-label="Main navigation">
         <NavLink class="ct-nav-item" href="" Match="NavLinkMatch.All">
             <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Diary" Size="20" /></span>
             <span>Diary</span>
@@ -74,6 +75,20 @@
             <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Progress" Size="20" /></span>
             <span>Progress</span>
         </NavLink>
+        @if (LayoutState.CalendarButtonPlacement == NavButtonPlacement.BottomMenu)
+        {
+            <button type="button" class="ct-nav-item ct-nav-btn" @onclick="OpenCalendarFromBottomNav">
+                <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Calendar" Size="20" /></span>
+                <span>Calendar</span>
+            </button>
+        }
+        @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.BottomMenu)
+        {
+            <NavLink class="ct-nav-item" href="settings">
+                <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Settings" Size="20" /></span>
+                <span>Settings</span>
+            </NavLink>
+        }
     </nav>
 </div>
 
@@ -94,7 +109,7 @@
         try
         {
             var profile = await ProfileRepo.GetOrCreateAsync();
-            LayoutState.SetShowFoodsInBottomNav(profile.ShowFoodsInBottomNav);
+            LayoutState.ApplyFromProfile(profile);
             await ThemeService.ApplyThemeAsync(profile.ThemeMode, profile.ColorScheme);
         }
         catch
@@ -167,7 +182,7 @@
         try
         {
             var profile = await ProfileRepo.GetOrCreateAsync();
-            LayoutState.SetShowFoodsInBottomNav(profile.ShowFoodsInBottomNav);
+            LayoutState.ApplyFromProfile(profile);
             await ThemeService.ApplyThemeAsync(profile.ThemeMode, profile.ColorScheme);
         }
         catch { }
@@ -208,6 +223,16 @@
     {
         _showIosInstallBanner = false;
         await PwaInstall.DismissIosInstallBannerAsync();
+    }
+
+    private void OpenCalendarFromBottomNav()
+    {
+        LayoutState.RequestOpenCalendar();
+        var rel = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].Trim('/');
+        if (!string.IsNullOrEmpty(rel))
+        {
+            Nav.NavigateTo("");
+        }
     }
 
     public void Dispose()

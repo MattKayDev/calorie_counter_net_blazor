@@ -47,6 +47,8 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 PinCalorieSummary = RowReader.GetInt(r, "PinCalorieSummary", 1) != 0,
                 SummaryStyle = (CalorieSummaryStyle)RowReader.GetInt(r, "SummaryStyle", 0),
                 ShowFoodsInBottomNav = RowReader.GetInt(r, "ShowFoodsInBottomNav", 1) != 0,
+                SettingsButtonPlacement = (NavButtonPlacement)RowReader.GetInt(r, "SettingsButtonPlacement", (int)NavButtonPlacement.TopLeft),
+                CalendarButtonPlacement = (NavButtonPlacement)RowReader.GetInt(r, "CalendarButtonPlacement", (int)NavButtonPlacement.TopRight),
                 UpdatedAtUtc = RowReader.GetDateTime(r, "UpdatedAtUtc")
             };
         }
@@ -67,13 +69,14 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
         await _init.EnsureCreatedAsync(ct);
         if (!preserveTimestamp || profile.UpdatedAtUtc == default)
             profile.UpdatedAtUtc = DateTime.UtcNow;
+        profile.NormalizeNavigationLayout();
         await _engine.ExecuteAsync("""
             INSERT INTO UserProfiles (
                 Id, DailyCalorieGoal, ProteinGoalG, CarbsGoalG, FatGoalG, SaturatedFatGoalG,
                 SugarGoalG, SaltGoalG, FibreGoalG, HeightCm, AgeYears, BiologicalSex, ActivityLevel,
                 GoalWeightKg, WeeklyWeightChangeKg, DailyWaterGoalMl, ThemeMode, ColorScheme, UnitSystem,
-                PinCalorieSummary, SummaryStyle, ShowFoodsInBottomNav, UpdatedAtUtc
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                PinCalorieSummary, SummaryStyle, ShowFoodsInBottomNav, SettingsButtonPlacement, CalendarButtonPlacement, UpdatedAtUtc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(Id) DO UPDATE SET
                 DailyCalorieGoal = excluded.DailyCalorieGoal,
                 ProteinGoalG = excluded.ProteinGoalG,
@@ -96,6 +99,8 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 PinCalorieSummary = excluded.PinCalorieSummary,
                 SummaryStyle = excluded.SummaryStyle,
                 ShowFoodsInBottomNav = excluded.ShowFoodsInBottomNav,
+                SettingsButtonPlacement = excluded.SettingsButtonPlacement,
+                CalendarButtonPlacement = excluded.CalendarButtonPlacement,
                 UpdatedAtUtc = excluded.UpdatedAtUtc;
             """,
             new object?[]
@@ -106,6 +111,7 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 (int)profile.ActivityLevel, profile.GoalWeightKg, profile.WeeklyWeightChangeKg,
                 profile.DailyWaterGoalMl, (int)profile.ThemeMode, (int)profile.ColorScheme, (int)profile.UnitSystem,
                 profile.PinCalorieSummary ? 1 : 0, (int)profile.SummaryStyle, profile.ShowFoodsInBottomNav ? 1 : 0,
+                (int)profile.SettingsButtonPlacement, (int)profile.CalendarButtonPlacement,
                 profile.UpdatedAtUtc.ToString("O")
             },
             ct);

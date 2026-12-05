@@ -26,7 +26,30 @@ public sealed class UserProfile
     public bool PinCalorieSummary { get; set; } = true;
     public CalorieSummaryStyle SummaryStyle { get; set; } = CalorieSummaryStyle.Standard;
     public bool ShowFoodsInBottomNav { get; set; } = true;
+    public NavButtonPlacement SettingsButtonPlacement { get; set; } = NavButtonPlacement.TopLeft;
+    public NavButtonPlacement CalendarButtonPlacement { get; set; } = NavButtonPlacement.TopRight;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public int BottomNavItemCount =>
+        2
+        + (ShowFoodsInBottomNav ? 1 : 0)
+        + (SettingsButtonPlacement == NavButtonPlacement.BottomMenu ? 1 : 0)
+        + (CalendarButtonPlacement == NavButtonPlacement.BottomMenu ? 1 : 0);
+
+    public void NormalizeNavigationLayout()
+    {
+        // Top-left can hold at most 1 button; Settings takes priority if both are TopLeft
+        if (SettingsButtonPlacement == NavButtonPlacement.TopLeft && CalendarButtonPlacement == NavButtonPlacement.TopLeft)
+        {
+            CalendarButtonPlacement = NavButtonPlacement.TopRight;
+        }
+
+        // Bottom menu can hold at most 4 items (Diary + Progress + at most 2 of: Foods, Settings, Calendar)
+        if (BottomNavItemCount > 4)
+        {
+            CalendarButtonPlacement = NavButtonPlacement.TopRight;
+        }
+    }
 }
 
 public sealed class WaterLog

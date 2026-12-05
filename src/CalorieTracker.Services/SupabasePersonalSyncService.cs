@@ -518,6 +518,8 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
             w.WriteBoolean("pin_calorie_summary", p.PinCalorieSummary);
             w.WriteNumber("summary_style", (int)p.SummaryStyle);
             w.WriteBoolean("show_foods_in_bottom_nav", p.ShowFoodsInBottomNav);
+            w.WriteNumber("settings_button_placement", (int)p.SettingsButtonPlacement);
+            w.WriteNumber("calendar_button_placement", (int)p.CalendarButtonPlacement);
             w.WriteString("updated_at_utc", FormatUtc(p.UpdatedAtUtc));
             w.WriteEndObject();
             w.WriteEndArray();
@@ -712,6 +714,8 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
             PinCalorieSummary = GetBool(r, "pin_calorie_summary", true),
             SummaryStyle = (CalorieSummaryStyle)GetInt(r, "summary_style"),
             ShowFoodsInBottomNav = GetBool(r, "show_foods_in_bottom_nav", true),
+            SettingsButtonPlacement = (NavButtonPlacement)GetInt(r, "settings_button_placement", (int)NavButtonPlacement.TopLeft),
+            CalendarButtonPlacement = (NavButtonPlacement)GetInt(r, "calendar_button_placement", (int)NavButtonPlacement.TopRight),
             UpdatedAtUtc = GetDateTimeUtc(r, "updated_at_utc")
         };
     }

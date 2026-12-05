@@ -869,6 +869,21 @@ html, body {
     grid-template-columns: repeat(2, 1fr);
 }
 
+.ct-bottom-nav.ct-bottom-nav-3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.ct-bottom-nav.ct-bottom-nav-4 {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.ct-nav-btn {
+    background: none;
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+
 /* Settings Menu Rows */
 .ct-menu-card {
     padding: 4px 0;
@@ -1238,6 +1253,11 @@ html, body {
 
 .ct-link-btn:hover {
     text-decoration: underline;
+}
+
+.ct-tab:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
 }
 
 @keyframes ct-spin {

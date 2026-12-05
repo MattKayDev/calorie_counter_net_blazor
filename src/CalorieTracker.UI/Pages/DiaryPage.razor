@@ -6,18 +6,38 @@
 @inject IWaterLogRepository WaterRepo
 @inject IPersonalSyncService PersonalSync
 @inject DiaryService Diary
+@inject AppLayoutState LayoutState
+@implements IDisposable
 
 <div class="ct-diary-layout">
 <div class="ct-topbar">
     <div class="ct-topbar-row">
         <div class="ct-topbar-left">
-            <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+            @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.TopLeft)
+            {
+                <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+            }
+            else if (LayoutState.CalendarButtonPlacement == NavButtonPlacement.TopLeft)
+            {
+                <button class="ct-cog-btn" title="History" aria-label="History" @onclick="() => _calendarOpen = true">
+                    <AppIcon Name="@AppIcons.Calendar" Size="20" />
+                </button>
+            }
             <div class="ct-brand">Calorie Diary</div>
         </div>
-        <button class="ct-cog-btn" title="History" aria-label="History"
-                @onclick="() => _calendarOpen = true">
-            <AppIcon Name="@AppIcons.Calendar" Size="20" />
-        </button>
+        <div style="display:flex; align-items:center; gap:2px;">
+            @if (LayoutState.CalendarButtonPlacement == NavButtonPlacement.TopRight)
+            {
+                <button class="ct-cog-btn" title="History" aria-label="History"
+                        @onclick="() => _calendarOpen = true">
+                    <AppIcon Name="@AppIcons.Calendar" Size="20" />
+                </button>
+            }
+            @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.TopRight)
+            {
+                <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+            }
+        </div>
     </div>
 
     <div class="ct-datebar">
@@ -416,7 +436,28 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        LayoutState.Changed += HandleLayoutChanged;
+        LayoutState.OpenCalendarRequested += HandleOpenCalendarRequested;
         await LoadDayAsync();
+        if (LayoutState.ConsumePendingOpenCalendar())
+        {
+            _calendarOpen = true;
+        }
+    }
+
+    private void HandleLayoutChanged() => InvokeAsync(StateHasChanged);
+
+    private void HandleOpenCalendarRequested()
+    {
+        LayoutState.ConsumePendingOpenCalendar();
+        _calendarOpen = true;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        LayoutState.Changed -= HandleLayoutChanged;
+        LayoutState.OpenCalendarRequested -= HandleOpenCalendarRequested;
     }
 
     private async Task LoadDayAsync()

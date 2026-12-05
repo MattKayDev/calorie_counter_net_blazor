@@ -53,3 +53,10 @@ public enum CalorieSummaryStyle
     Compact = 1,
     Minimal = 2
 }
+
+public enum NavButtonPlacement
+{
+    TopLeft = 0,
+    TopRight = 1,
+    BottomMenu = 2
+}

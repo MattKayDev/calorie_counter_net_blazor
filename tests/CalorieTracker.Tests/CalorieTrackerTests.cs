@@ -1883,4 +1883,42 @@ public class SqliteRepositoryAndLookupTests
         Assert.Contains("2026-12-03,78.4,180", bodyCsv);
         Assert.Contains("\"Morning, fasted\"", bodyCsv);
     }
+
+    [Fact]
+    public async Task NavigationButtonPlacements_PersistAndEnforceTopLeftAndBottomMenuLimits()
+    {
+        using var personalEngine = new InMemoryPersonalSqliteEngine();
+        var personalInit = new PersonalSqliteSchemaInitializer(personalEngine);
+        var profileRepo = new SqliteUserProfileRepository(personalEngine, personalInit);
+
+        var profile = await profileRepo.GetOrCreateAsync();
+        Assert.Equal(NavButtonPlacement.TopLeft, profile.SettingsButtonPlacement);
+        Assert.Equal(NavButtonPlacement.TopRight, profile.CalendarButtonPlacement);
+        Assert.Equal(3, profile.BottomNavItemCount);
+
+        // Moving Settings to TopRight and Calendar to TopLeft is valid (TopLeft has 1 button)
+        profile.SettingsButtonPlacement = NavButtonPlacement.TopRight;
+        profile.CalendarButtonPlacement = NavButtonPlacement.TopLeft;
+        await profileRepo.SaveAsync(profile);
+
+        var reloaded = await profileRepo.GetOrCreateAsync();
+        Assert.Equal(NavButtonPlacement.TopRight, reloaded.SettingsButtonPlacement);
+        Assert.Equal(NavButtonPlacement.TopLeft, reloaded.CalendarButtonPlacement);
+
+        // Attempting to put both Settings and Calendar in TopLeft normalizes Calendar to TopRight
+        reloaded.SettingsButtonPlacement = NavButtonPlacement.TopLeft;
+        reloaded.CalendarButtonPlacement = NavButtonPlacement.TopLeft;
+        reloaded.NormalizeNavigationLayout();
+        Assert.Equal(NavButtonPlacement.TopLeft, reloaded.SettingsButtonPlacement);
+        Assert.Equal(NavButtonPlacement.TopRight, reloaded.CalendarButtonPlacement);
+
+        // Attempting to put Foods + Settings + Calendar all in BottomMenu (5 items) caps at 4
+        reloaded.ShowFoodsInBottomNav = true;
+        reloaded.SettingsButtonPlacement = NavButtonPlacement.BottomMenu;
+        reloaded.CalendarButtonPlacement = NavButtonPlacement.BottomMenu;
+        reloaded.NormalizeNavigationLayout();
+        Assert.Equal(4, reloaded.BottomNavItemCount);
+        Assert.Equal(NavButtonPlacement.BottomMenu, reloaded.SettingsButtonPlacement);
+        Assert.Equal(NavButtonPlacement.TopRight, reloaded.CalendarButtonPlacement);
+    }
 }

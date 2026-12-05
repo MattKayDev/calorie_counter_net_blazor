@@ -1,4 +1,5 @@
 using CalorieTracker.Domain.Calculations;
+using CalorieTracker.Domain.Enums;
 using CalorieTracker.Domain.Models;
 using CalorieTracker.Domain.Repositories;
 
@@ -34,13 +35,51 @@ public interface IAppUpdateService
 public sealed class AppLayoutState
 {
     public bool ShowFoodsInBottomNav { get; private set; } = true;
+    public NavButtonPlacement SettingsButtonPlacement { get; private set; } = NavButtonPlacement.TopLeft;
+    public NavButtonPlacement CalendarButtonPlacement { get; private set; } = NavButtonPlacement.TopRight;
+    public bool PendingOpenCalendar { get; private set; }
+
+    public int BottomNavItemCount =>
+        2
+        + (ShowFoodsInBottomNav ? 1 : 0)
+        + (SettingsButtonPlacement == NavButtonPlacement.BottomMenu ? 1 : 0)
+        + (CalendarButtonPlacement == NavButtonPlacement.BottomMenu ? 1 : 0);
+
     public event Action? Changed;
+    public event Action? OpenCalendarRequested;
 
     public void SetShowFoodsInBottomNav(bool show)
     {
         if (ShowFoodsInBottomNav == show) return;
         ShowFoodsInBottomNav = show;
         Changed?.Invoke();
+    }
+
+    public void ApplyFromProfile(UserProfile profile)
+    {
+        profile.NormalizeNavigationLayout();
+        var changed = ShowFoodsInBottomNav != profile.ShowFoodsInBottomNav
+            || SettingsButtonPlacement != profile.SettingsButtonPlacement
+            || CalendarButtonPlacement != profile.CalendarButtonPlacement;
+        if (!changed) return;
+
+        ShowFoodsInBottomNav = profile.ShowFoodsInBottomNav;
+        SettingsButtonPlacement = profile.SettingsButtonPlacement;
+        CalendarButtonPlacement = profile.CalendarButtonPlacement;
+        Changed?.Invoke();
+    }
+
+    public void RequestOpenCalendar()
+    {
+        PendingOpenCalendar = true;
+        OpenCalendarRequested?.Invoke();
+    }
+
+    public bool ConsumePendingOpenCalendar()
+    {
+        if (!PendingOpenCalendar) return false;
+        PendingOpenCalendar = false;
+        return true;
     }
 }
 

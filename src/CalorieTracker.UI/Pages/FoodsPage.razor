@@ -7,13 +7,17 @@
 @inject IClipboardService Clipboard
 @inject IPersonalSyncService PersonalSync
 @inject IMealRepository MealRepo
+@inject AppLayoutState LayoutState
 @inject NavigationManager Nav
 @implements IDisposable
 
 <div class="ct-topbar">
     <div class="ct-topbar-row">
         <div class="ct-topbar-left">
-            <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+            @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.TopLeft)
+            {
+                <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+            }
             <div class="ct-brand">Foods &amp; Meals</div>
         </div>
         <div style="display:flex; align-items:center; gap:2px;">
@@ -25,6 +29,10 @@
                     @onclick="() => _scannerOpen = true">
                 <AppIcon Name="@AppIcons.Barcode" Size="22" />
             </button>
+            @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.TopRight)
+            {
+                <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+            }
         </div>
     </div>
 </div>

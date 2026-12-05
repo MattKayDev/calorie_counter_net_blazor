@@ -49,6 +49,8 @@ public sealed class PersonalSqliteSchemaInitializer
                 SummaryStyle INTEGER NOT NULL DEFAULT 0,
                 CompactCalorieSummary INTEGER NOT NULL DEFAULT 0,
                 ShowFoodsInBottomNav INTEGER NOT NULL DEFAULT 1,
+                SettingsButtonPlacement INTEGER NOT NULL DEFAULT 0,
+                CalendarButtonPlacement INTEGER NOT NULL DEFAULT 1,
                 UpdatedAtUtc TEXT NOT NULL
             );
             """, null, ct);
@@ -170,6 +172,8 @@ public sealed class PersonalSqliteSchemaInitializer
             await _engine.ExecuteAsync("UPDATE UserProfiles SET SummaryStyle = 2 WHERE CompactCalorieSummary = 1 AND SummaryStyle = 0;", null, ct);
         }
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "ShowFoodsInBottomNav", "INTEGER NOT NULL DEFAULT 1", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "SettingsButtonPlacement", "INTEGER NOT NULL DEFAULT 0", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "CalendarButtonPlacement", "INTEGER NOT NULL DEFAULT 1", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "FoodLogEntries", "MeasurementUnit", "TEXT NOT NULL DEFAULT 'g'", ct);
 
         // Seed default meal slots if none exist (epoch timestamp so real cloud slots always win on first sign-in)
