@@ -1482,31 +1482,36 @@
             <div class="ct-field">
                 <label class="ct-label">Reminders</label>
                 <div class="ct-tabs">
-                    <button type="button" class="ct-tab @(!_reminderEnabled ? "active" : "")" @onclick="() => _reminderEnabled = false">Off</button>
-                    <button type="button" class="ct-tab @(_reminderEnabled ? "active" : "")" @onclick="() => _reminderEnabled = true">On</button>
+                    <button type="button" class="ct-tab @(!_reminderEnabled ? "active" : "")" disabled="@_reminderBusy" @onclick="() => ToggleReminderEnabledAsync(false)">Off</button>
+                    <button type="button" class="ct-tab @(_reminderEnabled ? "active" : "")" disabled="@_reminderBusy" @onclick="() => ToggleReminderEnabledAsync(true)">On</button>
                 </div>
             </div>
 
             <div class="ct-field">
                 <label class="ct-label">Reminder Time (@_reminderTimezone)</label>
                 <input class="ct-input" type="time" value="@_reminderTime"
+                       @oninput="e => _reminderTime = e.Value?.ToString() ?? _reminderTime"
                        @onchange="e => _reminderTime = e.Value?.ToString() ?? _reminderTime" />
             </div>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
                 <button class="ct-btn ct-btn-primary" style="flex:1;" disabled="@_reminderBusy" @onclick="SaveReminderSettingsAsync">
-                    @(_reminderBusy ? "Saving..." : "Save Reminder")
+                    @(_reminderBusy ? "Saving..." : "Save Time")
                 </button>
                 <button class="ct-btn ct-btn-soft" disabled="@(_reminderBusy || _reminderCap?.RequiresIosHomeScreen == true)" @onclick="SendTestNotificationAsync">
                     Send Test
                 </button>
             </div>
 
-            <div class="ct-muted" style="font-size:0.75rem; margin-top:12px;">
+            <div class="ct-muted" style="font-size:0.75rem; margin-top:12px; line-height:1.4;">
                 Permission: <strong>@(_reminderCap?.Permission ?? "checking...")</strong>
                 @if (Reminders.HasServerPushConfigured)
                 {
                     <span> • Background Web Push: <strong>@(_reminderCap?.HasPushSubscription == true ? "Subscribed" : "Ready")</strong></span>
+                }
+                else
+                {
+                    <span> • Mode: <strong>Local check on app open</strong> (background push requires VAPID server setup)</span>
                 }
             </div>
         </div>
@@ -2310,6 +2315,12 @@
         _reminderTimezone = s.Timezone;
     }
 
+    private async Task ToggleReminderEnabledAsync(bool enabled)
+    {
+        _reminderEnabled = enabled;
+        await SaveReminderSettingsAsync();
+    }
+
     private async Task SaveReminderSettingsAsync()
     {
         _reminderError = null;
@@ -2320,6 +2331,10 @@
         {
             var res = await Reminders.SaveReminderAsync(_reminderEnabled, _reminderTime);
             _reminderCap = await Reminders.GetCapabilityAsync();
+            var saved = await Reminders.GetSettingsAsync();
+            _reminderEnabled = saved.Enabled;
+            _reminderTime = saved.TimeOfDay;
+            _reminderTimezone = saved.Timezone;
             if (res.Succeeded)
                 _status = res.Message;
             else

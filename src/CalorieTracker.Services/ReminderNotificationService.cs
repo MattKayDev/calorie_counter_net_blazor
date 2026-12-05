@@ -108,17 +108,20 @@ public sealed class ReminderNotificationService
     public async Task<ReminderActionResult> SaveReminderAsync(bool enabled, string timeOfDay, CancellationToken ct = default)
     {
         var normalizedTime = NormalizeTime(timeOfDay);
-        var tz = await _bridge.GetLocalTimezoneAsync();
 
         if (!enabled)
         {
-            await SaveSettingsLocalAsync(new ReminderSettings(false, normalizedTime, tz), ct);
+            var offTz = await _bridge.GetLocalTimezoneAsync();
+            await SaveSettingsLocalAsync(new ReminderSettings(false, normalizedTime, offTz), ct);
             await _bridge.UnsubscribePushAsync();
             await DisableCloudSubscriptionsAsync(ct);
             return new ReminderActionResult(true, "Daily logging reminders turned off.");
         }
 
+        // Request permission FIRST before any other awaits so iOS Safari/PWA preserves the user gesture
+        var permission = await _bridge.RequestPermissionAsync();
         var cap = await _bridge.GetCapabilityAsync();
+
         if (cap.RequiresIosHomeScreen)
         {
             return new ReminderActionResult(false, "On iPhone/iPad, tap Share → Add to Home Screen first to enable PWA notifications (iOS 16.4+).");
@@ -129,17 +132,13 @@ public sealed class ReminderNotificationService
             return new ReminderActionResult(false, "Notifications are not supported in this browser.");
         }
 
-        var permission = cap.Permission;
-        if (!string.Equals(permission, "granted", StringComparison.OrdinalIgnoreCase))
-        {
-            permission = await _bridge.RequestPermissionAsync();
-        }
-
-        if (!string.Equals(permission, "granted", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(permission, "granted", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(cap.Permission, "granted", StringComparison.OrdinalIgnoreCase))
         {
             return new ReminderActionResult(false, "Notification permission was not granted. Enable notifications for Calorie Tracker in your browser or device Settings.");
         }
 
+        var tz = await _bridge.GetLocalTimezoneAsync();
         await SaveSettingsLocalAsync(new ReminderSettings(true, normalizedTime, tz), ct);
 
         if (_options.HasWebPushVapidKey && _auth.IsAuthenticated)
