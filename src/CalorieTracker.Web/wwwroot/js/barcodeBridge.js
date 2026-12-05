@@ -1,25 +1,53 @@
 (function () {
     let scanner = null;
     let isRunning = false;
+    let activeSessionId = 0;
+    let currentElementId = null;
+
+    function stopAllVideoTracks(elementId) {
+        try {
+            const container = elementId ? document.getElementById(elementId) : null;
+            const videos = container ? container.querySelectorAll('video') : document.querySelectorAll('.ct-scanner-box video');
+            videos.forEach((video) => {
+                try {
+                    const stream = video.srcObject;
+                    if (stream && typeof stream.getTracks === 'function') {
+                        stream.getTracks().forEach((track) => {
+                            try { track.stop(); } catch { }
+                        });
+                    }
+                    video.pause();
+                    video.srcObject = null;
+                } catch { }
+            });
+        } catch { }
+    }
 
     window.barcodeBridge = {
         start: async function (elementId, dotNetRef) {
-            await this.stop();
+            const mySession = ++activeSessionId;
+            await this.stopInternal(false);
+            if (mySession !== activeSessionId) return;
+
             if (typeof Html5Qrcode === 'undefined') {
                 throw new Error('Barcode scanner library not loaded.');
             }
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 throw new Error('Camera access requires HTTPS and a supported browser. If launched from the Home Screen, check Safari camera permissions in Settings.');
             }
-            scanner = new Html5Qrcode(elementId);
+
+            currentElementId = elementId;
+            const localScanner = new Html5Qrcode(elementId);
+            scanner = localScanner;
             isRunning = true;
+
             const scanConfig = {
                 fps: 10,
                 qrbox: { width: 250, height: 150 },
                 aspectRatio: 1.5
             };
             const onSuccess = async (decodedText) => {
-                if (!isRunning) return;
+                if (!isRunning || mySession !== activeSessionId) return;
                 isRunning = false;
                 await window.barcodeBridge.stop();
                 await dotNetRef.invokeMethodAsync('OnBarcodeScanned', decodedText);
@@ -28,17 +56,28 @@
 
             try {
                 try {
-                    await scanner.start({ facingMode: 'environment' }, scanConfig, onSuccess, onError);
+                    await localScanner.start({ facingMode: 'environment' }, scanConfig, onSuccess, onError);
                 } catch (rearErr) {
+                    if (mySession !== activeSessionId) {
+                        await this.cleanupInstance(localScanner, elementId);
+                        return;
+                    }
                     const rearMsg = (rearErr && rearErr.message) ? String(rearErr.message) : String(rearErr || '');
                     if (rearMsg.includes('NotAllowedError') || rearMsg.includes('Permission') || rearMsg.includes('denied')) {
                         throw rearErr;
                     }
                     // Fallback to front/default camera on devices without a rear camera
-                    await scanner.start({ facingMode: 'user' }, scanConfig, onSuccess, onError);
+                    await localScanner.start({ facingMode: 'user' }, scanConfig, onSuccess, onError);
+                }
+
+                // If stop() was called while start() was awaiting camera init, tear down immediately
+                if (mySession !== activeSessionId) {
+                    await this.cleanupInstance(localScanner, elementId);
                 }
             } catch (err) {
                 isRunning = false;
+                await this.cleanupInstance(localScanner, elementId);
+                if (mySession !== activeSessionId) return;
                 const msg = (err && err.message) ? String(err.message) : String(err || '');
                 if (msg.includes('NotAllowedError') || msg.includes('Permission') || msg.includes('denied')) {
                     throw new Error('Camera permission was denied. On iPhone/iPad, allow Camera access for this site in Settings → Safari → Camera and try again.');
@@ -47,19 +86,37 @@
             }
         },
 
-        stop: async function () {
-            isRunning = false;
-            if (scanner) {
+        cleanupInstance: async function (instance, elementId) {
+            if (instance) {
                 try {
-                    if (scanner.isScanning) {
-                        await scanner.stop();
+                    if (instance.isScanning) {
+                        await instance.stop();
                     }
-                    scanner.clear();
-                } catch {
-                    // ignore cleanup errors
+                } catch { }
+                try {
+                    instance.clear();
+                } catch { }
+                if (scanner === instance) {
+                    scanner = null;
                 }
-                scanner = null;
             }
+            stopAllVideoTracks(elementId);
+        },
+
+        stopInternal: async function (bumpSession) {
+            if (bumpSession) {
+                activeSessionId++;
+            }
+            isRunning = false;
+            const instance = scanner;
+            const elemId = currentElementId;
+            scanner = null;
+            currentElementId = null;
+            await this.cleanupInstance(instance, elemId);
+        },
+
+        stop: async function () {
+            await this.stopInternal(true);
         }
     };
 

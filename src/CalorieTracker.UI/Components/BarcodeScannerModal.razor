@@ -75,17 +75,25 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (IsOpen && !_iosTipChecked)
-        {
-            _iosTipChecked = true;
-            _showIosCameraTip = await PwaInstall.ShouldShowIosCameraTipAsync();
-            if (_showIosCameraTip) StateHasChanged();
-        }
-
         if (IsOpen && !_started)
         {
+            // Mark started synchronously BEFORE any await so concurrent renders cannot start two camera streams
             _started = true;
             _error = null;
+
+            if (!_iosTipChecked)
+            {
+                _iosTipChecked = true;
+                _showIosCameraTip = await PwaInstall.ShouldShowIosCameraTipAsync();
+                if (_showIosCameraTip) StateHasChanged();
+            }
+
+            if (!IsOpen || !_started)
+            {
+                _started = false;
+                return;
+            }
+
             try
             {
                 await Scanner.StartAsync(_elementId, async code =>
