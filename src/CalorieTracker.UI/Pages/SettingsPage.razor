@@ -278,12 +278,22 @@
             </div>
 
             <div style="font-weight:700; font-size:0.9rem; margin-bottom:4px;">Color Scheme</div>
-            <div class="ct-muted">Choose your accent color (saved automatically)</div>
+            <div class="ct-muted">
+                @if (_profile.SeasonalThemeMode != SeasonalThemeMode.Off)
+                {
+                    <span>Seasonal theme is active — tap any color below to switch back to a standard color scheme.</span>
+                }
+                else
+                {
+                    <span>Choose your accent color (saved automatically)</span>
+                }
+            </div>
 
             <div class="ct-swatch-grid">
                 @foreach (var opt in _colorOptions)
                 {
-                    <button class="ct-swatch @(_profile.ColorScheme == opt.Scheme ? "active" : "")"
+                    var isColorActive = _profile.SeasonalThemeMode == SeasonalThemeMode.Off && _profile.ColorScheme == opt.Scheme;
+                    <button class="ct-swatch @(isColorActive ? "active" : "")"
                             @onclick="() => SetColorSchemeAsync(opt.Scheme)">
                         <span class="ct-swatch-dot" style="background:@opt.Hex;"></span>
                         <span>@opt.Label</span>
@@ -2747,8 +2757,10 @@
     private async Task SetColorSchemeAsync(ColorScheme scheme)
     {
         _profile.ColorScheme = scheme;
+        _profile.SeasonalThemeMode = SeasonalThemeMode.Off;
         await ProfileRepo.SaveAsync(_profile);
         await ThemeService.ApplyThemeAsync(_profile.ThemeMode, _profile.ColorScheme);
+        LayoutState.ApplyFromProfile(_profile);
         PersonalSync.RequestBackgroundSync();
     }
 
