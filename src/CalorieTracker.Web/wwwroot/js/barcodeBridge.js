@@ -13,22 +13,30 @@
             }
             scanner = new Html5Qrcode(elementId);
             isRunning = true;
+            const scanConfig = {
+                fps: 10,
+                qrbox: { width: 250, height: 150 },
+                aspectRatio: 1.5
+            };
+            const onSuccess = async (decodedText) => {
+                if (!isRunning) return;
+                isRunning = false;
+                await window.barcodeBridge.stop();
+                await dotNetRef.invokeMethodAsync('OnBarcodeScanned', decodedText);
+            };
+            const onError = () => { /* ignore per-frame scan misses */ };
+
             try {
-                await scanner.start(
-                    { facingMode: { ideal: 'environment' } },
-                    {
-                        fps: 10,
-                        qrbox: { width: 250, height: 150 },
-                        aspectRatio: 1.5
-                    },
-                    async (decodedText) => {
-                        if (!isRunning) return;
-                        isRunning = false;
-                        await window.barcodeBridge.stop();
-                        await dotNetRef.invokeMethodAsync('OnBarcodeScanned', decodedText);
-                    },
-                    () => { /* ignore per-frame scan misses */ }
-                );
+                try {
+                    await scanner.start({ facingMode: 'environment' }, scanConfig, onSuccess, onError);
+                } catch (rearErr) {
+                    const rearMsg = (rearErr && rearErr.message) ? String(rearErr.message) : String(rearErr || '');
+                    if (rearMsg.includes('NotAllowedError') || rearMsg.includes('Permission') || rearMsg.includes('denied')) {
+                        throw rearErr;
+                    }
+                    // Fallback to front/default camera on devices without a rear camera
+                    await scanner.start({ facingMode: 'user' }, scanConfig, onSuccess, onError);
+                }
             } catch (err) {
                 isRunning = false;
                 const msg = (err && err.message) ? String(err.message) : String(err || '');
