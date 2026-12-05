@@ -723,32 +723,6 @@
                         Sign Out
                     </button>
                 </div>
-
-                <div class="ct-setting-divider"></div>
-
-                <div style="font-weight:700; font-size:0.9rem; margin-bottom:4px;">Change Password</div>
-                <div class="ct-muted" style="margin-bottom:10px;">Update the password for your cloud account.</div>
-                <div class="ct-field">
-                    <label class="ct-label">New Password</label>
-                    <input class="ct-input" type="password" autocomplete="new-password" placeholder="At least 6 characters" @bind="_newPassword" />
-                </div>
-                <div class="ct-field">
-                    <label class="ct-label">Confirm New Password</label>
-                    <input class="ct-input" type="password" autocomplete="new-password" placeholder="Re-enter new password" @bind="_confirmNewPassword" />
-                </div>
-                <button class="ct-btn ct-btn-soft" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="ChangePasswordAsync">
-                    @(_authBusy ? "Updating..." : "Update Password")
-                </button>
-
-                <div class="ct-setting-divider"></div>
-
-                <div style="font-weight:700; font-size:0.9rem; color:var(--ct-red); margin-bottom:4px;">Danger Zone</div>
-                <div class="ct-muted" style="margin-bottom:10px;">
-                    Permanently delete your cloud account and all synced cloud data. You can choose whether to keep your local on-device data.
-                </div>
-                <button class="ct-btn ct-btn-outline" style="color:var(--ct-red); border-color:var(--ct-red);" disabled="@(_authBusy || PersonalSync.IsSyncing || !Connectivity.IsOnline)" @onclick="OpenDeleteAccountModal">
-                    <AppIcon Name="@AppIcons.Delete" Size="15" /> Delete Account
-                </button>
             }
             else if (!Auth.IsConfigured)
             {
@@ -780,55 +754,6 @@
                             Back
                         </button>
                     </div>
-                }
-                else if (_forgotPasswordMode)
-                {
-                    <div style="font-weight:700; font-size:0.92rem; margin-bottom:6px;">Reset Password</div>
-                    @if (!_awaitingRecoveryOtp)
-                    {
-                        <div class="ct-muted" style="margin-bottom:10px;">
-                            Enter your account email and we'll send a 6-digit password reset code.
-                        </div>
-                        <div class="ct-field">
-                            <label class="ct-label">Email</label>
-                            <input class="ct-input" type="email" autocomplete="email" placeholder="you@example.com" @bind="_authEmail" />
-                        </div>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-                            <button class="ct-btn ct-btn-primary" style="flex:1;" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="SendPasswordResetAsync">
-                                @(_authBusy ? "Sending..." : "Send Reset Code")
-                            </button>
-                            <button class="ct-btn ct-btn-outline" disabled="@_authBusy" @onclick="CancelForgotPassword">
-                                Back
-                            </button>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="ct-field">
-                            <label class="ct-label">Email</label>
-                            <input class="ct-input" type="email" autocomplete="email" @bind="_authEmail" />
-                        </div>
-                        <div class="ct-field">
-                            <label class="ct-label">6-Digit Reset Code</label>
-                            <input class="ct-input" type="text" inputmode="numeric" placeholder="e.g. 123456" @bind="_recoveryCode" />
-                        </div>
-                        <div class="ct-field">
-                            <label class="ct-label">New Password</label>
-                            <input class="ct-input" type="password" autocomplete="new-password" placeholder="At least 6 characters" @bind="_recoveryNewPassword" />
-                        </div>
-                        <div class="ct-field">
-                            <label class="ct-label">Confirm New Password</label>
-                            <input class="ct-input" type="password" autocomplete="new-password" placeholder="Re-enter new password" @bind="_recoveryConfirmPassword" />
-                        </div>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-                            <button class="ct-btn ct-btn-primary" style="flex:1;" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="CompletePasswordResetAsync">
-                                @(_authBusy ? "Updating..." : "Reset Password")
-                            </button>
-                            <button class="ct-btn ct-btn-outline" disabled="@_authBusy" @onclick="CancelForgotPassword">
-                                Back
-                            </button>
-                        </div>
-                    }
                 }
                 else
                 {
@@ -894,6 +819,111 @@
                         </div>
                     }
                 }
+            }
+        </div>
+
+        @if (Auth.IsAuthenticated && Auth.CurrentSession is not null)
+        {
+            <div class="ct-card ct-menu-card">
+                <button class="ct-menu-row" @onclick="OpenChangePasswordPage">
+                    <div class="ct-menu-left">
+                        <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Lock" Size="20" /></div>
+                        <div>
+                            <div class="ct-menu-title">Change Password</div>
+                            <div class="ct-menu-sub">Update the password for your cloud account</div>
+                        </div>
+                    </div>
+                    <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+                </button>
+
+                <button class="ct-menu-row" disabled="@(_authBusy || PersonalSync.IsSyncing || !Connectivity.IsOnline)" @onclick="OpenDeleteAccountModal">
+                    <div class="ct-menu-left">
+                        <div class="ct-menu-icon" style="color:var(--ct-red);"><AppIcon Name="@AppIcons.Delete" Size="20" /></div>
+                        <div>
+                            <div class="ct-menu-title" style="color:var(--ct-red);">Delete Account</div>
+                            <div class="ct-menu-sub">Permanently delete your cloud login and synced data</div>
+                        </div>
+                    </div>
+                    <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+                </button>
+            </div>
+        }
+    }
+    else if (_section == SettingsSection.ChangePassword)
+    {
+        <div class="ct-card">
+            <h2 class="ct-card-title" style="margin-bottom:6px;"><span style="color:var(--ct-green);"><AppIcon Name="@AppIcons.Lock" Size="18" /></span> Change Password</h2>
+            <div class="ct-muted" style="margin-bottom:12px;">
+                Choose a new password for <strong>@Auth.CurrentSession?.Email</strong>.
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_authError))
+            {
+                <div class="ct-alert ct-alert-error" style="margin-bottom:12px;">@_authError</div>
+            }
+
+            <div class="ct-field">
+                <label class="ct-label">New Password</label>
+                <input class="ct-input" type="password" autocomplete="new-password" placeholder="At least 6 characters" @bind="_newPassword" />
+            </div>
+            <div class="ct-field">
+                <label class="ct-label">Confirm New Password</label>
+                <input class="ct-input" type="password" autocomplete="new-password" placeholder="Re-enter new password" @bind="_confirmNewPassword" />
+            </div>
+
+            <button class="ct-btn ct-btn-primary" style="width:100%; margin-top:6px;" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="ChangePasswordAsync">
+                @(_authBusy ? "Updating..." : "Update Password")
+            </button>
+        </div>
+    }
+    else if (_section == SettingsSection.ResetPassword)
+    {
+        <div class="ct-card">
+            <h2 class="ct-card-title" style="margin-bottom:6px;"><span style="color:var(--ct-green);"><AppIcon Name="@AppIcons.Lock" Size="18" /></span> Reset Password</h2>
+
+            @if (!string.IsNullOrWhiteSpace(_authError))
+            {
+                <div class="ct-alert ct-alert-error" style="margin-bottom:12px;">@_authError</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(_authInfo))
+            {
+                <div class="ct-alert ct-alert-info" style="margin-bottom:12px;">@_authInfo</div>
+            }
+
+            @if (!_awaitingRecoveryOtp)
+            {
+                <div class="ct-muted" style="margin-bottom:12px;">
+                    Enter your account email and we'll send a 6-digit password reset code.
+                </div>
+                <div class="ct-field">
+                    <label class="ct-label">Email</label>
+                    <input class="ct-input" type="email" autocomplete="email" placeholder="you@example.com" @bind="_authEmail" />
+                </div>
+                <button class="ct-btn ct-btn-primary" style="width:100%; margin-top:6px;" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="SendPasswordResetAsync">
+                    @(_authBusy ? "Sending..." : "Send Reset Code")
+                </button>
+            }
+            else
+            {
+                <div class="ct-field">
+                    <label class="ct-label">Email</label>
+                    <input class="ct-input" type="email" autocomplete="email" @bind="_authEmail" />
+                </div>
+                <div class="ct-field">
+                    <label class="ct-label">6-Digit Reset Code</label>
+                    <input class="ct-input" type="text" inputmode="numeric" placeholder="e.g. 123456" @bind="_recoveryCode" />
+                </div>
+                <div class="ct-field">
+                    <label class="ct-label">New Password</label>
+                    <input class="ct-input" type="password" autocomplete="new-password" placeholder="At least 6 characters" @bind="_recoveryNewPassword" />
+                </div>
+                <div class="ct-field">
+                    <label class="ct-label">Confirm New Password</label>
+                    <input class="ct-input" type="password" autocomplete="new-password" placeholder="Re-enter new password" @bind="_recoveryConfirmPassword" />
+                </div>
+                <button class="ct-btn ct-btn-primary" style="width:100%; margin-top:6px;" disabled="@(_authBusy || !Connectivity.IsOnline)" @onclick="CompletePasswordResetAsync">
+                    @(_authBusy ? "Updating..." : "Reset Password & Sign In")
+                </button>
             }
         </div>
     }
@@ -1420,6 +1450,8 @@
     {
         Menu,
         Account,
+        ChangePassword,
+        ResetPassword,
         ProfileMenu,
         Sharing,
         Appearance,
@@ -1463,7 +1495,6 @@
     private bool _reportBusy;
     private string? _reportError;
     private bool _showTermsTab;
-    private bool _forgotPasswordMode;
     private bool _awaitingRecoveryOtp;
     private string _recoveryCode = string.Empty;
     private string _recoveryNewPassword = string.Empty;
@@ -1633,6 +1664,13 @@
     private void BackToMenu()
     {
         _status = null;
+        _authError = null;
+        _authInfo = null;
+        if (_section is SettingsSection.ChangePassword or SettingsSection.ResetPassword)
+        {
+            _section = SettingsSection.Account;
+            return;
+        }
         _section = _section is SettingsSection.GoalPlanner
             or SettingsSection.NutritionGoals
             or SettingsSection.ProfileUnits
@@ -1646,6 +1684,8 @@
     private string GetSectionTitle(SettingsSection section) => section switch
     {
         SettingsSection.Account => "Account",
+        SettingsSection.ChangePassword => "Change Password",
+        SettingsSection.ResetPassword => "Reset Password",
         SettingsSection.ProfileMenu => "Profile",
         SettingsSection.Sharing => "Sharing",
         SettingsSection.Appearance => "Appearance",
@@ -2070,26 +2110,26 @@
         return OpenSectionAsync(SettingsSection.Legal);
     }
 
-    private void StartForgotPassword()
+    private void OpenChangePasswordPage()
     {
-        _forgotPasswordMode = true;
-        _awaitingRecoveryOtp = false;
-        _recoveryCode = string.Empty;
-        _recoveryNewPassword = string.Empty;
-        _recoveryConfirmPassword = string.Empty;
+        _status = null;
         _authError = null;
         _authInfo = null;
+        _newPassword = string.Empty;
+        _confirmNewPassword = string.Empty;
+        _section = SettingsSection.ChangePassword;
     }
 
-    private void CancelForgotPassword()
+    private void StartForgotPassword()
     {
-        _forgotPasswordMode = false;
+        _status = null;
         _awaitingRecoveryOtp = false;
         _recoveryCode = string.Empty;
         _recoveryNewPassword = string.Empty;
         _recoveryConfirmPassword = string.Empty;
         _authError = null;
         _authInfo = null;
+        _section = SettingsSection.ResetPassword;
     }
 
     private async Task SendPasswordResetAsync()
@@ -2138,11 +2178,11 @@
                 return;
             }
 
-            _forgotPasswordMode = false;
             _awaitingRecoveryOtp = false;
             _recoveryCode = string.Empty;
             _recoveryNewPassword = string.Empty;
             _recoveryConfirmPassword = string.Empty;
+            _section = SettingsSection.Account;
             await CompletePostSignInSyncAsync(res.Message);
         }
         finally
@@ -2177,6 +2217,7 @@
             {
                 _newPassword = string.Empty;
                 _confirmNewPassword = string.Empty;
+                _section = SettingsSection.Account;
                 _status = res.Message;
             }
             else
