@@ -3,6 +3,7 @@
 @inject IFoodLogRepository LogRepo
 @inject IMealRepository MealRepo
 @inject DiaryService Diary
+@inject AppLayoutState LayoutState
 @implements IDisposable
 
 @if (IsOpen)
@@ -217,11 +218,17 @@
                                 {
                                     <div class="ct-entry-row" style="background:var(--ct-surface-muted); border-radius:12px; cursor:pointer;"
                                          @onclick="() => SelectFoodAsync(item)">
-                                        <div>
-                                            <div class="ct-entry-name">@item.Name</div>
-                                            <div class="ct-entry-meta">
-                                                @(string.IsNullOrWhiteSpace(item.Brand) ? (item.Source == FoodSource.Custom ? "Custom food" : "Cached") : item.Brand)
-                                                • @item.CaloriesPer100G.ToString("0") kcal / 100@item.UnitLabel
+                                        <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:0;">
+                                            @if (LayoutState.ShowFoodImages && !string.IsNullOrWhiteSpace(item.ImageUrl))
+                                            {
+                                                <img class="ct-food-thumb" src="@item.ImageUrl" alt="" loading="lazy" onerror="this.style.display='none'" />
+                                            }
+                                            <div style="min-width:0;">
+                                                <div class="ct-entry-name">@item.Name</div>
+                                                <div class="ct-entry-meta">
+                                                    @(string.IsNullOrWhiteSpace(item.Brand) ? (item.Source == FoodSource.Custom ? "Custom food" : "Cached") : item.Brand)
+                                                    • @item.CaloriesPer100G.ToString("0") kcal / 100@item.UnitLabel
+                                                </div>
                                             </div>
                                         </div>
                                         <span class="ct-badge ct-badge-green">Select</span>
@@ -308,6 +315,8 @@
     [Parameter] public Guid MealSlotId { get; set; }
     [Parameter] public string MealSlotName { get; set; } = string.Empty;
     [Parameter] public List<MealSlot> MealSlots { get; set; } = new();
+    [Parameter] public string? InitialSearchQuery { get; set; }
+    [Parameter] public bool AutoOpenScanner { get; set; }
     [Parameter] public EventCallback OnLogged { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
@@ -357,18 +366,32 @@
             _quickCaloriesText = string.Empty;
             _quickLabel = string.Empty;
             _statusMessage = null;
-            _searchQuery = string.Empty;
+            _searchQuery = InitialSearchQuery?.Trim() ?? string.Empty;
             _isLookingUpBarcode = false;
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            {
+                _tab = 0;
+            }
             _isSearching = true;
-            _loadingText = "Loading local foods...";
+            _loadingText = string.IsNullOrWhiteSpace(_searchQuery) ? "Loading local foods..." : "Searching foods...";
             try
             {
-                _results = await FoodLookup.SearchLocalAsync(string.Empty, 25);
+                _results = await FoodLookup.SearchLocalAsync(_searchQuery, 25);
                 _meals = await MealRepo.GetAllAsync();
             }
             finally
             {
                 _isSearching = false;
+            }
+
+            if (AutoOpenScanner)
+            {
+                _tab = 0;
+                _scannerOpen = true;
+            }
+            else if (_searchQuery.Length >= 2)
+            {
+                _ = RunSearchAsync(_searchQuery);
             }
         }
         _wasOpen = IsOpen;

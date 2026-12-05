@@ -44,6 +44,8 @@ public sealed class AppLayoutState
     public bool ReduceMotion { get; private set; }
     public SeasonalThemeMode SeasonalThemeMode { get; private set; } = SeasonalThemeMode.Off;
     public SeasonalTheme ManualSeasonalTheme { get; private set; } = SeasonalTheme.Christmas;
+    public DiaryQuickAddStyle DiaryQuickAddStyle { get; private set; } = DiaryQuickAddStyle.FloatingButton;
+    public bool ShowFoodImages { get; private set; }
     public bool PendingOpenCalendar { get; private set; }
 
     public SeasonalTheme ActiveSeasonalTheme =>
@@ -100,7 +102,9 @@ public sealed class AppLayoutState
             || HighContrast != profile.HighContrast
             || ReduceMotion != profile.ReduceMotion
             || SeasonalThemeMode != profile.SeasonalThemeMode
-            || ManualSeasonalTheme != profile.ManualSeasonalTheme;
+            || ManualSeasonalTheme != profile.ManualSeasonalTheme
+            || DiaryQuickAddStyle != profile.DiaryQuickAddStyle
+            || ShowFoodImages != profile.ShowFoodImages;
         if (!changed) return;
 
         ShowFoodsInBottomNav = profile.ShowFoodsInBottomNav;
@@ -113,6 +117,8 @@ public sealed class AppLayoutState
         ReduceMotion = profile.ReduceMotion;
         SeasonalThemeMode = profile.SeasonalThemeMode;
         ManualSeasonalTheme = profile.ManualSeasonalTheme;
+        DiaryQuickAddStyle = profile.DiaryQuickAddStyle;
+        ShowFoodImages = profile.ShowFoodImages;
         Changed?.Invoke();
     }
 

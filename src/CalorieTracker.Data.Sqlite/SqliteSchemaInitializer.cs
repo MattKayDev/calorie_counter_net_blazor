@@ -58,6 +58,8 @@ public sealed class PersonalSqliteSchemaInitializer
                 ReduceMotion INTEGER NOT NULL DEFAULT 0,
                 SeasonalThemeMode INTEGER NOT NULL DEFAULT 0,
                 ManualSeasonalTheme INTEGER NOT NULL DEFAULT 9,
+                DiaryQuickAddStyle INTEGER NOT NULL DEFAULT 0,
+                ShowFoodImages INTEGER NOT NULL DEFAULT 0,
                 UpdatedAtUtc TEXT NOT NULL
             );
             """, null, ct);
@@ -188,6 +190,8 @@ public sealed class PersonalSqliteSchemaInitializer
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "ReduceMotion", "INTEGER NOT NULL DEFAULT 0", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "SeasonalThemeMode", "INTEGER NOT NULL DEFAULT 0", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "ManualSeasonalTheme", "INTEGER NOT NULL DEFAULT 9", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "DiaryQuickAddStyle", "INTEGER NOT NULL DEFAULT 0", ct);
+        await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "UserProfiles", "ShowFoodImages", "INTEGER NOT NULL DEFAULT 0", ct);
         await SqliteSchemaHelpers.EnsureColumnAsync(_engine, "FoodLogEntries", "MeasurementUnit", "TEXT NOT NULL DEFAULT 'g'", ct);
 
         // Seed default meal slots if none exist (epoch timestamp so real cloud slots always win on first sign-in)
@@ -266,6 +270,7 @@ public sealed class FoodsSqliteSchemaInitializer
                     Brand TEXT NULL,
                     Barcode TEXT NULL,
                     ExternalId TEXT NULL,
+                    ImageUrl TEXT NULL,
                     Source INTEGER NOT NULL DEFAULT 0,
                     ServingSizeG REAL NOT NULL DEFAULT 100,
                     ServingDescription TEXT NOT NULL DEFAULT '100g',
@@ -287,6 +292,7 @@ public sealed class FoodsSqliteSchemaInitializer
             await _foodsEngine.ExecuteAsync("CREATE INDEX IF NOT EXISTS IX_FoodItems_Name ON FoodItems(Name);", null, ct);
             await _foodsEngine.ExecuteAsync("CREATE INDEX IF NOT EXISTS IX_FoodItems_ExternalId ON FoodItems(ExternalId);", null, ct);
             await SqliteSchemaHelpers.EnsureColumnAsync(_foodsEngine, "FoodItems", "MeasurementUnit", "TEXT NOT NULL DEFAULT 'g'", ct);
+            await SqliteSchemaHelpers.EnsureColumnAsync(_foodsEngine, "FoodItems", "ImageUrl", "TEXT NULL", ct);
 
             // One-time migration: if a legacy single-DB personal.sqlite still has a FoodItems table,
             // copy those food items cleanly into foods.sqlite and drop the legacy table from personal.sqlite.

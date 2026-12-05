@@ -21,7 +21,7 @@ public interface IOpenFoodFactsClient
 public sealed class OpenFoodFactsClient : IOpenFoodFactsClient
 {
     private readonly HttpClient _http;
-    private const string OffFields = "code,product_name,brands,quantity,serving_size,serving_quantity,serving_quantity_unit,nutriments";
+    private const string OffFields = "code,product_name,brands,quantity,serving_size,serving_quantity,serving_quantity_unit,nutriments,image_front_small_url,image_small_url,image_front_thumb_url";
     private static readonly Regex LiquidUnitRegex = new(
         @"(?:\b\d+(?:\.\d+)?\s*(?:ml|cl|l|fl\.?\s*oz)\b|\b(?:ml|mlt|fl\.?\s*oz|millilit(?:er|re)|lit(?:er|re))s?\b)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -299,6 +299,10 @@ public sealed class OpenFoodFactsClient : IOpenFoodFactsClient
         if (!hasNutriments)
             return null;
 
+        var imageUrl = GetString(prod, "image_front_small_url")
+            ?? GetString(prod, "image_small_url")
+            ?? GetString(prod, "image_front_thumb_url");
+
         return new FoodItem
         {
             Id = Guid.NewGuid(),
@@ -306,6 +310,7 @@ public sealed class OpenFoodFactsClient : IOpenFoodFactsClient
             Brand = string.IsNullOrWhiteSpace(brand) ? null : brand.Trim(),
             Barcode = string.IsNullOrWhiteSpace(code) ? null : code.Trim(),
             ExternalId = string.IsNullOrWhiteSpace(code) ? $"off:{name.Trim().ToLowerInvariant()}" : $"off:{code.Trim()}",
+            ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl.Trim(),
             Source = FoodSource.OpenFoodFacts,
             ServingSizeG = Math.Round(servingQty, 1),
             ServingDescription = servingDesc.Trim(),

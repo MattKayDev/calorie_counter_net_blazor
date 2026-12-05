@@ -35,6 +35,8 @@ public sealed class UserProfile
     public bool ReduceMotion { get; set; }
     public SeasonalThemeMode SeasonalThemeMode { get; set; } = SeasonalThemeMode.Off;
     public SeasonalTheme ManualSeasonalTheme { get; set; } = SeasonalTheme.Christmas;
+    public DiaryQuickAddStyle DiaryQuickAddStyle { get; set; } = DiaryQuickAddStyle.FloatingButton;
+    public bool ShowFoodImages { get; set; }
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 
     public int BottomNavItemCount =>
@@ -97,6 +99,7 @@ public sealed class FoodItem
     public string? Brand { get; set; }
     public string? Barcode { get; set; }
     public string? ExternalId { get; set; }
+    public string? ImageUrl { get; set; }
     public FoodSource Source { get; set; } = FoodSource.Custom;
     public double ServingSizeG { get; set; } = 100;
     public string ServingDescription { get; set; } = "100g";

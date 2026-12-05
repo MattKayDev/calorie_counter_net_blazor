@@ -268,6 +268,7 @@ public sealed class SupabaseFoodCatalogService : ISupabaseFoodCatalogService
                 WriteNullableString(writer, "brand", item.Brand);
                 WriteNullableString(writer, "barcode", item.Barcode);
                 WriteNullableString(writer, "external_id", item.ExternalId);
+                WriteNullableString(writer, "image_url", item.ImageUrl);
                 writer.WriteNumber("source", (int)item.Source);
                 writer.WriteNumber("serving_size_g", item.ServingSizeG);
                 writer.WriteString("serving_description", string.IsNullOrWhiteSpace(item.ServingDescription) ? $"100{item.UnitLabel}" : item.ServingDescription);
@@ -321,6 +322,7 @@ public sealed class SupabaseFoodCatalogService : ISupabaseFoodCatalogService
                     Brand = GetNullableString(r, "brand"),
                     Barcode = GetNullableString(r, "barcode"),
                     ExternalId = GetNullableString(r, "external_id"),
+                    ImageUrl = GetNullableString(r, "image_url"),
                     Source = (FoodSource)GetInt(r, "source"),
                     ServingSizeG = GetDouble(r, "serving_size_g", 100),
                     ServingDescription = GetString(r, "serving_description", "100g"),

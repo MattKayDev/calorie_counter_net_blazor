@@ -103,3 +103,10 @@ public enum SeasonalTheme
     Halloween = 8,
     Christmas = 9
 }
+
+public enum DiaryQuickAddStyle
+{
+    FloatingButton = 0,
+    InlineSearch = 1,
+    Both = 2
+}

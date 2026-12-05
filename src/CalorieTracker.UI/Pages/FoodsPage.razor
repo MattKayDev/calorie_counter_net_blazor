@@ -528,19 +528,25 @@
     private RenderFragment RenderFoodRow(FoodItem f) => __builder =>
     {
         <div class="ct-entry-row" style="background:var(--ct-surface-muted); border-radius:12px;">
-            <div style="@(f.Source == FoodSource.Custom ? "cursor:pointer; flex:1; min-width:0;" : "flex:1; min-width:0;")"
+            <div style="display:flex; align-items:center; gap:10px; @(f.Source == FoodSource.Custom ? "cursor:pointer; flex:1; min-width:0;" : "flex:1; min-width:0;")"
                  @onclick="() => { if (f.Source == FoodSource.Custom) OpenEditFoodModal(f); }">
-                <div class="ct-entry-name">
-                    @f.Name
-                    @if (f.Source == FoodSource.Custom && _tab == 0)
-                    {
-                        <span class="ct-badge ct-badge-green" style="margin-left:4px;">Custom</span>
-                    }
-                </div>
-                <div class="ct-entry-meta">
-                    @(string.IsNullOrWhiteSpace(f.Brand) ? "No brand" : f.Brand)
-                    • @f.CaloriesPer100G.ToString("0") kcal / 100@f.UnitLabel
-                    • P @f.ProteinPer100G.ToString("0.#")g • C @f.CarbsPer100G.ToString("0.#")g • F @f.FatPer100G.ToString("0.#")g
+                @if (LayoutState.ShowFoodImages && !string.IsNullOrWhiteSpace(f.ImageUrl))
+                {
+                    <img class="ct-food-thumb" src="@f.ImageUrl" alt="" loading="lazy" onerror="this.style.display='none'" />
+                }
+                <div style="min-width:0;">
+                    <div class="ct-entry-name">
+                        @f.Name
+                        @if (f.Source == FoodSource.Custom && _tab == 0)
+                        {
+                            <span class="ct-badge ct-badge-green" style="margin-left:4px;">Custom</span>
+                        }
+                    </div>
+                    <div class="ct-entry-meta">
+                        @(string.IsNullOrWhiteSpace(f.Brand) ? "No brand" : f.Brand)
+                        • @f.CaloriesPer100G.ToString("0") kcal / 100@f.UnitLabel
+                        • P @f.ProteinPer100G.ToString("0.#")g • C @f.CarbsPer100G.ToString("0.#")g • F @f.FatPer100G.ToString("0.#")g
+                    </div>
                 </div>
             </div>
             <div style="display:flex; align-items:center; gap:2px; flex-shrink:0;">

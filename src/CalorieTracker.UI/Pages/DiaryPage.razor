@@ -73,6 +73,25 @@ else
         {
             @RenderCalorieSummary()
         }
+
+        @if (FoodSlots.Count > 0 && LayoutState.DiaryQuickAddStyle is DiaryQuickAddStyle.InlineSearch or DiaryQuickAddStyle.Both)
+        {
+            <div class="ct-diary-search-bar">
+                <span class="ct-muted" style="display:flex; align-items:center;"><AppIcon Name="@AppIcons.Search" Size="17" /></span>
+                <input class="ct-diary-search-input"
+                       placeholder="Search food to log..."
+                       @bind="_diaryInlineSearch"
+                       @bind:event="oninput"
+                       @onkeydown="OnDiaryInlineSearchKeyDown" />
+                @if (!string.IsNullOrWhiteSpace(_diaryInlineSearch))
+                {
+                    <button type="button" class="ct-btn ct-btn-primary ct-btn-sm" @onclick="SubmitDiaryInlineSearch">Search</button>
+                }
+                <button type="button" class="ct-icon-btn" title="Scan barcode" aria-label="Scan barcode" @onclick="OpenQuickScanModal">
+                    <AppIcon Name="@AppIcons.Barcode" Size="19" />
+                </button>
+            </div>
+        }
         @foreach (var slot in _slots)
         {
             if (slot.IsWaterTracker)
@@ -338,7 +357,7 @@ else
     </div>
 }
 
-@if (!_loading && FoodSlots.Count > 0)
+@if (!_loading && FoodSlots.Count > 0 && LayoutState.DiaryQuickAddStyle is DiaryQuickAddStyle.FloatingButton or DiaryQuickAddStyle.Both)
 {
     <button class="ct-fab" title="Log food" aria-label="Log food" @onclick="OpenQuickLogModal">
         +
@@ -350,8 +369,10 @@ else
               MealSlotId="_activeSlotId"
               MealSlotName="@_activeSlotName"
               MealSlots="FoodSlots"
+              InitialSearchQuery="@_initialSearchQuery"
+              AutoOpenScanner="_autoOpenScanner"
               OnLogged="LoadDayAsync"
-              OnClose="() => _addModalOpen = false" />
+              OnClose="CloseAddModal" />
 
 <CalendarModal IsOpen="_calendarOpen"
                SelectedDate="_selectedDate"
@@ -417,6 +438,9 @@ else
     private bool _addModalOpen;
     private Guid _activeSlotId;
     private string _activeSlotName = string.Empty;
+    private string _diaryInlineSearch = string.Empty;
+    private string? _initialSearchQuery;
+    private bool _autoOpenScanner;
     private string? _toast;
 
     private FoodLogEntry? _editingEntry;
@@ -636,6 +660,8 @@ else
     private void OpenAddModal(MealSlot slot)
     {
         _toast = null;
+        _initialSearchQuery = null;
+        _autoOpenScanner = false;
         _activeSlotId = slot.Id;
         _activeSlotName = slot.Name;
         _addModalOpen = true;
@@ -646,6 +672,46 @@ else
         var foodSlots = FoodSlots;
         if (foodSlots.Count == 0) return;
         OpenAddModal(foodSlots[0]);
+    }
+
+    private void OpenQuickScanModal()
+    {
+        var foodSlots = FoodSlots;
+        if (foodSlots.Count == 0) return;
+        _toast = null;
+        _initialSearchQuery = null;
+        _autoOpenScanner = true;
+        _activeSlotId = foodSlots[0].Id;
+        _activeSlotName = foodSlots[0].Name;
+        _addModalOpen = true;
+    }
+
+    private void SubmitDiaryInlineSearch()
+    {
+        var foodSlots = FoodSlots;
+        if (foodSlots.Count == 0) return;
+        _toast = null;
+        _initialSearchQuery = _diaryInlineSearch.Trim();
+        _diaryInlineSearch = string.Empty;
+        _autoOpenScanner = false;
+        _activeSlotId = foodSlots[0].Id;
+        _activeSlotName = foodSlots[0].Name;
+        _addModalOpen = true;
+    }
+
+    private void OnDiaryInlineSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            SubmitDiaryInlineSearch();
+        }
+    }
+
+    private void CloseAddModal()
+    {
+        _addModalOpen = false;
+        _initialSearchQuery = null;
+        _autoOpenScanner = false;
     }
 
     private async Task DeleteEntryAsync(Guid id)

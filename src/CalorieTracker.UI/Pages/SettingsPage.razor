@@ -403,6 +403,46 @@
                     </button>
                 </div>
             </div>
+
+            <div class="ct-setting-divider"></div>
+
+            <div>
+                <h2 class="ct-card-title">Quick Add in Diary</h2>
+                <div class="ct-muted">Use the floating + button, an inline search bar, or both</div>
+            </div>
+            <div class="ct-tabs ct-tabs-3" style="margin-top:10px;">
+                <button type="button" class="ct-tab @(_profile.DiaryQuickAddStyle == DiaryQuickAddStyle.FloatingButton ? "active" : "")"
+                        @onclick="() => SetDiaryQuickAddStyleAsync(DiaryQuickAddStyle.FloatingButton)">
+                    + Button
+                </button>
+                <button type="button" class="ct-tab @(_profile.DiaryQuickAddStyle == DiaryQuickAddStyle.InlineSearch ? "active" : "")"
+                        @onclick="() => SetDiaryQuickAddStyleAsync(DiaryQuickAddStyle.InlineSearch)">
+                    Search Bar
+                </button>
+                <button type="button" class="ct-tab @(_profile.DiaryQuickAddStyle == DiaryQuickAddStyle.Both ? "active" : "")"
+                        @onclick="() => SetDiaryQuickAddStyleAsync(DiaryQuickAddStyle.Both)">
+                    Both
+                </button>
+            </div>
+
+            <div class="ct-setting-divider"></div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div style="flex:1; min-width:160px;">
+                    <h2 class="ct-card-title">Food Photos in Search</h2>
+                    <div class="ct-muted">Show product thumbnails when searching foods (uses extra data)</div>
+                </div>
+                <div class="ct-tabs" style="width:160px; flex-shrink:0;">
+                    <button type="button" class="ct-tab @(!_profile.ShowFoodImages ? "active" : "")"
+                            @onclick="() => SetShowFoodImagesAsync(false)">
+                        Off
+                    </button>
+                    <button type="button" class="ct-tab @(_profile.ShowFoodImages ? "active" : "")"
+                            @onclick="() => SetShowFoodImagesAsync(true)">
+                        On
+                    </button>
+                </div>
+            </div>
         </div>
     }
     else if (_section == SettingsSection.AppearanceNavigation)
@@ -2878,6 +2918,24 @@
     {
         _profile.SeasonalThemeMode = SeasonalThemeMode.Manual;
         _profile.ManualSeasonalTheme = theme;
+        await ProfileRepo.SaveAsync(_profile);
+        LayoutState.ApplyFromProfile(_profile);
+        PersonalSync.RequestBackgroundSync();
+    }
+
+    private async Task SetDiaryQuickAddStyleAsync(DiaryQuickAddStyle style)
+    {
+        if (_profile.DiaryQuickAddStyle == style) return;
+        _profile.DiaryQuickAddStyle = style;
+        await ProfileRepo.SaveAsync(_profile);
+        LayoutState.ApplyFromProfile(_profile);
+        PersonalSync.RequestBackgroundSync();
+    }
+
+    private async Task SetShowFoodImagesAsync(bool show)
+    {
+        if (_profile.ShowFoodImages == show) return;
+        _profile.ShowFoodImages = show;
         await ProfileRepo.SaveAsync(_profile);
         LayoutState.ApplyFromProfile(_profile);
         PersonalSync.RequestBackgroundSync();

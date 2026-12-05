@@ -56,6 +56,8 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 ReduceMotion = RowReader.GetInt(r, "ReduceMotion", 0) != 0,
                 SeasonalThemeMode = (SeasonalThemeMode)RowReader.GetInt(r, "SeasonalThemeMode", (int)SeasonalThemeMode.Off),
                 ManualSeasonalTheme = (SeasonalTheme)RowReader.GetInt(r, "ManualSeasonalTheme", (int)SeasonalTheme.Christmas),
+                DiaryQuickAddStyle = (DiaryQuickAddStyle)RowReader.GetInt(r, "DiaryQuickAddStyle", (int)DiaryQuickAddStyle.FloatingButton),
+                ShowFoodImages = RowReader.GetInt(r, "ShowFoodImages", 0) != 0,
                 UpdatedAtUtc = RowReader.GetDateTime(r, "UpdatedAtUtc")
             };
         }
@@ -84,8 +86,8 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 GoalWeightKg, WeeklyWeightChangeKg, DailyWaterGoalMl, ThemeMode, ColorScheme, UnitSystem,
                 PinCalorieSummary, SummaryStyle, ShowFoodsInBottomNav, SettingsButtonPlacement, CalendarButtonPlacement,
                 PageTitleAlignment, BottomNavIconSize, TextScale, HighContrast, ReduceMotion,
-                SeasonalThemeMode, ManualSeasonalTheme, UpdatedAtUtc
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                SeasonalThemeMode, ManualSeasonalTheme, DiaryQuickAddStyle, ShowFoodImages, UpdatedAtUtc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(Id) DO UPDATE SET
                 DailyCalorieGoal = excluded.DailyCalorieGoal,
                 ProteinGoalG = excluded.ProteinGoalG,
@@ -117,6 +119,8 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 ReduceMotion = excluded.ReduceMotion,
                 SeasonalThemeMode = excluded.SeasonalThemeMode,
                 ManualSeasonalTheme = excluded.ManualSeasonalTheme,
+                DiaryQuickAddStyle = excluded.DiaryQuickAddStyle,
+                ShowFoodImages = excluded.ShowFoodImages,
                 UpdatedAtUtc = excluded.UpdatedAtUtc;
             """,
             new object?[]
@@ -131,6 +135,7 @@ public sealed class SqliteUserProfileRepository : IUserProfileRepository
                 (int)profile.PageTitleAlignment, (int)profile.BottomNavIconSize, (int)profile.TextScale,
                 profile.HighContrast ? 1 : 0, profile.ReduceMotion ? 1 : 0,
                 (int)profile.SeasonalThemeMode, (int)profile.ManualSeasonalTheme,
+                (int)profile.DiaryQuickAddStyle, profile.ShowFoodImages ? 1 : 0,
                 profile.UpdatedAtUtc.ToString("O")
             },
             ct);
@@ -342,15 +347,16 @@ public sealed class SqliteFoodItemRepository : IFoodItemRepository
         item.UpdatedAtUtc = DateTime.UtcNow;
         await _engine.ExecuteAsync("""
             INSERT INTO FoodItems (
-                Id, Name, Brand, Barcode, ExternalId, Source, ServingSizeG, ServingDescription, MeasurementUnit,
+                Id, Name, Brand, Barcode, ExternalId, ImageUrl, Source, ServingSizeG, ServingDescription, MeasurementUnit,
                 CaloriesPer100G, FatPer100G, SaturatedFatPer100G, CarbsPer100G, SugarsPer100G,
                 FibrePer100G, ProteinPer100G, SaltPer100G, IsDeleted, UpdatedAtUtc
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(Id) DO UPDATE SET
                 Name = excluded.Name,
                 Brand = excluded.Brand,
                 Barcode = excluded.Barcode,
                 ExternalId = excluded.ExternalId,
+                ImageUrl = COALESCE(excluded.ImageUrl, FoodItems.ImageUrl),
                 Source = excluded.Source,
                 ServingSizeG = excluded.ServingSizeG,
                 ServingDescription = excluded.ServingDescription,
@@ -369,7 +375,8 @@ public sealed class SqliteFoodItemRepository : IFoodItemRepository
             new object?[]
             {
                 item.Id.ToString(), item.Name, cleanBrand, cleanBarcode,
-                cleanExternalId, (int)item.Source, item.ServingSizeG, item.ServingDescription, item.UnitLabel,
+                cleanExternalId, string.IsNullOrWhiteSpace(item.ImageUrl) ? null : item.ImageUrl.Trim(),
+                (int)item.Source, item.ServingSizeG, item.ServingDescription, item.UnitLabel,
                 item.CaloriesPer100G, item.FatPer100G, item.SaturatedFatPer100G, item.CarbsPer100G,
                 item.SugarsPer100G, item.FibrePer100G, item.ProteinPer100G, item.SaltPer100G,
                 item.IsDeleted ? 1 : 0, item.UpdatedAtUtc.ToString("O")
@@ -403,6 +410,7 @@ public sealed class SqliteFoodItemRepository : IFoodItemRepository
         Brand = RowReader.GetNullableString(r, "Brand"),
         Barcode = RowReader.GetNullableString(r, "Barcode"),
         ExternalId = RowReader.GetNullableString(r, "ExternalId"),
+        ImageUrl = RowReader.GetNullableString(r, "ImageUrl"),
         Source = (FoodSource)RowReader.GetInt(r, "Source"),
         ServingSizeG = RowReader.GetDouble(r, "ServingSizeG", 100),
         ServingDescription = RowReader.GetString(r, "ServingDescription", "100g"),

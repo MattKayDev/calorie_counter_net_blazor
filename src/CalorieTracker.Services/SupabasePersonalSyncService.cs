@@ -527,6 +527,8 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
             w.WriteBoolean("reduce_motion", p.ReduceMotion);
             w.WriteNumber("seasonal_theme_mode", (int)p.SeasonalThemeMode);
             w.WriteNumber("manual_seasonal_theme", (int)p.ManualSeasonalTheme);
+            w.WriteNumber("diary_quick_add_style", (int)p.DiaryQuickAddStyle);
+            w.WriteBoolean("show_food_images", p.ShowFoodImages);
             w.WriteString("updated_at_utc", FormatUtc(p.UpdatedAtUtc));
             w.WriteEndObject();
             w.WriteEndArray();
@@ -730,6 +732,8 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
             ReduceMotion = GetBool(r, "reduce_motion", false),
             SeasonalThemeMode = (SeasonalThemeMode)GetInt(r, "seasonal_theme_mode", (int)SeasonalThemeMode.Off),
             ManualSeasonalTheme = (SeasonalTheme)GetInt(r, "manual_seasonal_theme", (int)SeasonalTheme.Christmas),
+            DiaryQuickAddStyle = (DiaryQuickAddStyle)GetInt(r, "diary_quick_add_style", (int)DiaryQuickAddStyle.FloatingButton),
+            ShowFoodImages = GetBool(r, "show_food_images", false),
             UpdatedAtUtc = GetDateTimeUtc(r, "updated_at_utc")
         };
     }

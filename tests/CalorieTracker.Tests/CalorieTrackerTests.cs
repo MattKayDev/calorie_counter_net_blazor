@@ -1985,5 +1985,29 @@ public class SqliteRepositoryAndLookupTests
         var reloaded = await profileRepo.GetOrCreateAsync();
         Assert.Equal(SeasonalThemeMode.AllSeasonal, reloaded.SeasonalThemeMode);
         Assert.Equal(SeasonalTheme.Christmas, reloaded.ManualSeasonalTheme);
+        Assert.Equal(DiaryQuickAddStyle.FloatingButton, reloaded.DiaryQuickAddStyle);
+        Assert.False(reloaded.ShowFoodImages);
+
+        reloaded.DiaryQuickAddStyle = DiaryQuickAddStyle.Both;
+        reloaded.ShowFoodImages = true;
+        await profileRepo.SaveAsync(reloaded);
+
+        var reloaded2 = await profileRepo.GetOrCreateAsync();
+        Assert.Equal(DiaryQuickAddStyle.Both, reloaded2.DiaryQuickAddStyle);
+        Assert.True(reloaded2.ShowFoodImages);
+
+        // FoodItem.ImageUrl persists in foods.sqlite and is preserved on update when null
+        using var foodsEngine = new InMemoryFoodsSqliteEngine();
+        var foodsInit = new FoodsSqliteSchemaInitializer(foodsEngine, personalEngine);
+        var foodRepo = new SqliteFoodItemRepository(foodsEngine, foodsInit);
+
+        var food = await foodRepo.UpsertAsync(new FoodItem
+        {
+            Name = "Greek Yogurt",
+            ImageUrl = "https://images.openfoodfacts.org/images/products/test/front_en.200.jpg",
+            CaloriesPer100G = 95
+        });
+        var loadedFood = await foodRepo.GetByIdAsync(food.Id);
+        Assert.Equal("https://images.openfoodfacts.org/images/products/test/front_en.200.jpg", loadedFood!.ImageUrl);
     }
 }
