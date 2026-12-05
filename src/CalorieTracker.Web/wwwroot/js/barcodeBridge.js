@@ -3,11 +3,40 @@
     let isRunning = false;
     let activeSessionId = 0;
     let currentElementId = null;
+    const activeStreams = new Set();
+
+    // Track every MediaStream opened via getUserMedia so we can ALWAYS stop every track
+    // even if Blazor removes the <video> DOM node before html5-qrcode finishes stopping.
+    if (typeof navigator !== 'undefined'
+        && navigator.mediaDevices
+        && typeof navigator.mediaDevices.getUserMedia === 'function'
+        && !navigator.mediaDevices.__ctWrapped) {
+        const origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.__ctWrapped = true;
+        navigator.mediaDevices.getUserMedia = async function (constraints) {
+            const stream = await origGetUserMedia(constraints);
+            if (stream) {
+                activeStreams.add(stream);
+            }
+            return stream;
+        };
+    }
 
     function stopAllVideoTracks(elementId) {
+        activeStreams.forEach((stream) => {
+            try {
+                if (stream && typeof stream.getTracks === 'function') {
+                    stream.getTracks().forEach((track) => {
+                        try { track.stop(); } catch { }
+                    });
+                }
+            } catch { }
+        });
+        activeStreams.clear();
+
         try {
             const container = elementId ? document.getElementById(elementId) : null;
-            const videos = container ? container.querySelectorAll('video') : document.querySelectorAll('.ct-scanner-box video');
+            const videos = container ? container.querySelectorAll('video') : document.querySelectorAll('video');
             videos.forEach((video) => {
                 try {
                     const stream = video.srcObject;
@@ -21,6 +50,10 @@
                 } catch { }
             });
         } catch { }
+    }
+
+    if (typeof window !== 'undefined') {
+        window.addEventListener('pagehide', () => stopAllVideoTracks(currentElementId));
     }
 
     window.barcodeBridge = {
@@ -87,6 +120,8 @@
         },
 
         cleanupInstance: async function (instance, elementId) {
+            // Stop tracked MediaStreams FIRST before clearing DOM nodes
+            stopAllVideoTracks(elementId);
             if (instance) {
                 try {
                     if (instance.isScanning) {
