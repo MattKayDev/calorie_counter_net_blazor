@@ -65,7 +65,7 @@
                             }
                             else
                             {
-                                <span>Guest (Local Only) • Sign in for cloud sync</span>
+                                <span>Guest (Local Only) • Cloud sync, backups &amp; exports</span>
                             }
                         </div>
                     </div>
@@ -101,17 +101,6 @@
                     <div>
                         <div class="ct-menu-title">Food Library</div>
                         <div class="ct-menu-sub">Browse foods, barcode scan, custom foods, and saved meals</div>
-                    </div>
-                </div>
-                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
-            </button>
-
-            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.Backups)">
-                <div class="ct-menu-left">
-                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Database" Size="20" /></div>
-                    <div>
-                        <div class="ct-menu-title">Backups</div>
-                        <div class="ct-menu-sub">Export or restore your personal data and food library</div>
                     </div>
                 </div>
                 <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
@@ -822,9 +811,20 @@
             }
         </div>
 
-        @if (Auth.IsAuthenticated && Auth.CurrentSession is not null)
-        {
-            <div class="ct-card ct-menu-card">
+        <div class="ct-card ct-menu-card">
+            <button class="ct-menu-row" @onclick="() => OpenSectionAsync(SettingsSection.Backups)">
+                <div class="ct-menu-left">
+                    <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Database" Size="20" /></div>
+                    <div>
+                        <div class="ct-menu-title">Backups &amp; Exports</div>
+                        <div class="ct-menu-sub">Export or restore SQLite databases and CSV spreadsheets</div>
+                    </div>
+                </div>
+                <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
+            </button>
+
+            @if (Auth.IsAuthenticated && Auth.CurrentSession is not null)
+            {
                 <button class="ct-menu-row" @onclick="OpenChangePasswordPage">
                     <div class="ct-menu-left">
                         <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Lock" Size="20" /></div>
@@ -846,8 +846,8 @@
                     </div>
                     <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
                 </button>
-            </div>
-        }
+            }
+        </div>
     }
     else if (_section == SettingsSection.ChangePassword)
     {
@@ -1666,7 +1666,7 @@
         _status = null;
         _authError = null;
         _authInfo = null;
-        if (_section is SettingsSection.ChangePassword or SettingsSection.ResetPassword)
+        if (_section is SettingsSection.ChangePassword or SettingsSection.ResetPassword or SettingsSection.Backups)
         {
             _section = SettingsSection.Account;
             return;
