@@ -231,7 +231,32 @@
                     </div>
                 </div>
 
-                <div style="font-weight:700; font-size:0.86rem; margin:10px 0 8px;">Nutrients per 100@_editFood.UnitLabel</div>
+                <div style="margin:10px 0 8px;">
+                    <label class="ct-label">Enter Nutrients</label>
+                    <div class="ct-tabs">
+                        <button type="button" class="ct-tab @(!_enterNutrientsPerServing ? "active" : "")"
+                                @onclick="() => SetCustomFoodNutrientBasis(false)">
+                            Per 100@_editFood.UnitLabel
+                        </button>
+                        <button type="button" class="ct-tab @(_enterNutrientsPerServing ? "active" : "")"
+                                @onclick="() => SetCustomFoodNutrientBasis(true)">
+                            Per Serving (@(_editFood.ServingSizeG > 0 ? $"{_editFood.ServingSizeG:0.#}{_editFood.UnitLabel}" : $"100{_editFood.UnitLabel}"))
+                        </button>
+                    </div>
+                    @{
+                        var srvSize = _editFood.ServingSizeG > 0 ? _editFood.ServingSizeG : 100;
+                        var previewPerServing = _enterNutrientsPerServing
+                            ? _editFood.CaloriesPer100G
+                            : _editFood.CaloriesPer100G * (srvSize / 100.0);
+                        var previewPer100 = _enterNutrientsPerServing
+                            ? _editFood.CaloriesPer100G * (100.0 / srvSize)
+                            : _editFood.CaloriesPer100G;
+                    }
+                    <div class="ct-muted" style="font-size:0.76rem; margin-top:6px;">
+                        1 serving (@($"{srvSize:0.#}{_editFood.UnitLabel}")) = <strong>@previewPerServing.ToString("0.#") kcal</strong>
+                        • @previewPer100.ToString("0.#") kcal / 100@_editFood.UnitLabel
+                    </div>
+                </div>
                 <div class="ct-grid-2">
                     <div class="ct-field">
                         <label class="ct-label">Calories (kcal)</label>
@@ -442,6 +467,7 @@
     private bool _scannerOpen;
     private bool _foodModalOpen;
     private bool _isEditingFood;
+    private bool _enterNutrientsPerServing;
     private bool _mealModalOpen;
     private bool _shareCodeModalOpen;
     private string _shareItemTitle = string.Empty;
@@ -717,9 +743,26 @@
         }
     }
 
+    private void SetCustomFoodNutrientBasis(bool perServing)
+    {
+        if (_enterNutrientsPerServing == perServing) return;
+        var srvSize = _editFood.ServingSizeG > 0 ? _editFood.ServingSizeG : 100;
+        var factor = perServing ? (srvSize / 100.0) : (100.0 / srvSize);
+        _editFood.CaloriesPer100G = Math.Round(_editFood.CaloriesPer100G * factor, 2);
+        _editFood.ProteinPer100G = Math.Round(_editFood.ProteinPer100G * factor, 2);
+        _editFood.CarbsPer100G = Math.Round(_editFood.CarbsPer100G * factor, 2);
+        _editFood.SugarsPer100G = Math.Round(_editFood.SugarsPer100G * factor, 2);
+        _editFood.FatPer100G = Math.Round(_editFood.FatPer100G * factor, 2);
+        _editFood.SaturatedFatPer100G = Math.Round(_editFood.SaturatedFatPer100G * factor, 2);
+        _editFood.FibrePer100G = Math.Round(_editFood.FibrePer100G * factor, 2);
+        _editFood.SaltPer100G = Math.Round(_editFood.SaltPer100G * factor, 3);
+        _enterNutrientsPerServing = perServing;
+    }
+
     private void OpenNewFoodModal()
     {
         _isEditingFood = false;
+        _enterNutrientsPerServing = false;
         _editFood = new FoodItem { Source = FoodSource.Custom, ServingSizeG = 100, ServingDescription = "100g", MeasurementUnit = "g" };
         _foodModalOpen = true;
     }
@@ -727,6 +770,7 @@
     private void OpenEditFoodModal(FoodItem existing)
     {
         _isEditingFood = true;
+        _enterNutrientsPerServing = false;
         _editFood = new FoodItem
         {
             Id = existing.Id,
@@ -734,6 +778,7 @@
             Brand = existing.Brand,
             Barcode = existing.Barcode,
             ExternalId = existing.ExternalId,
+            ImageUrl = existing.ImageUrl,
             Source = existing.Source,
             ServingSizeG = existing.ServingSizeG,
             ServingDescription = existing.ServingDescription,
@@ -756,6 +801,19 @@
         _editFood.Source = FoodSource.Custom;
         if (_editFood.ServingSizeG <= 0)
             _editFood.ServingSizeG = 100;
+        if (_enterNutrientsPerServing)
+        {
+            var factor = 100.0 / _editFood.ServingSizeG;
+            _editFood.CaloriesPer100G = Math.Round(_editFood.CaloriesPer100G * factor, 4);
+            _editFood.ProteinPer100G = Math.Round(_editFood.ProteinPer100G * factor, 4);
+            _editFood.CarbsPer100G = Math.Round(_editFood.CarbsPer100G * factor, 4);
+            _editFood.SugarsPer100G = Math.Round(_editFood.SugarsPer100G * factor, 4);
+            _editFood.FatPer100G = Math.Round(_editFood.FatPer100G * factor, 4);
+            _editFood.SaturatedFatPer100G = Math.Round(_editFood.SaturatedFatPer100G * factor, 4);
+            _editFood.FibrePer100G = Math.Round(_editFood.FibrePer100G * factor, 4);
+            _editFood.SaltPer100G = Math.Round(_editFood.SaltPer100G * factor, 4);
+            _enterNutrientsPerServing = false;
+        }
         if (string.IsNullOrWhiteSpace(_editFood.ServingDescription))
             _editFood.ServingDescription = $"{_editFood.ServingSizeG:0.#}{_editFood.UnitLabel}";
         var saved = await FoodRepo.UpsertAsync(_editFood);
