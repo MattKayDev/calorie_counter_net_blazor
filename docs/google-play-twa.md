@@ -6,26 +6,26 @@ This guide walks through publishing the live **SimpleCal - Calorie Counter & Nut
 
 ## 1. Deploy to Your Final Custom Domain First
 
-> **Important:** A TWA is bound to your domain via `https://<your-domain>/.well-known/assetlinks.json`. Put the PWA on your final custom domain before generating the Play Store `.aab`.
+> **Important:** A TWA is bound to your domain via `https://simplecal.mattkaydev.com/.well-known/assetlinks.json`. Put the PWA on your final custom domain before generating the Play Store `.aab`.
 
 1. Point your custom domain to static hosting (Cloudflare Pages, GitHub Pages Custom Domain, Netlify, or Hostinger).
 2. In **Supabase → Authentication → URL Configuration**, update:
-   - **Site URL:** `https://<your-domain>/`
-   - **Redirect URLs:** `https://<your-domain>/**`
+   - **Site URL:** `https://simplecal.mattkaydev.com/`
+   - **Redirect URLs:** `https://simplecal.mattkaydev.com/**`
 3. Verify these URLs load cleanly in a browser:
-   - `https://<your-domain>/` *(public landing & sign-in web page)*
-   - `https://<your-domain>/app` *(the TWA & installed PWA `start_url` — opens straight into the diary with local Guest Mode)*
-   - `https://<your-domain>/manifest.webmanifest`
-   - `https://<your-domain>/privacy.html`
-   - `https://<your-domain>/delete-account.html`
-   - `https://<your-domain>/.well-known/assetlinks.json`
+   - `https://simplecal.mattkaydev.com/` *(public landing & sign-in web page)*
+   - `https://simplecal.mattkaydev.com/app` *(the TWA & installed PWA `start_url` — opens straight into the diary with local Guest Mode)*
+   - `https://simplecal.mattkaydev.com/manifest.webmanifest`
+   - `https://simplecal.mattkaydev.com/privacy.html`
+   - `https://simplecal.mattkaydev.com/delete-account.html`
+   - `https://simplecal.mattkaydev.com/.well-known/assetlinks.json`
 
 ---
 
 ## 2. Generate the Signed Android App Bundle (`.aab`)
 
 ### Option A: PWABuilder (Fastest, Web UI)
-1. Go to [pwabuilder.com](https://www.pwabuilder.com/) and enter `https://<your-domain>/`.
+1. Go to [pwabuilder.com](https://www.pwabuilder.com/) and enter `https://simplecal.mattkaydev.com/`.
 2. Verify the manifest & service worker checks pass.
 3. Click **Package for Stores → Android → Generate Package**.
 4. Choose a **permanent Package ID** (e.g., `com.mkd.simplecal`) — **save this ID and your signing keystore safely**, because reusing the same Package ID + signing key lets you replace the TWA with `.NET MAUI Blazor Hybrid` later as a normal Play Store update without losing users or ratings.
@@ -34,7 +34,7 @@ This guide walks through publishing the live **SimpleCal - Calorie Counter & Nut
 ### Option B: Bubblewrap CLI
 ```bash
 npm install -g @bubblewrap/cli
-bubblewrap init --manifest=https://<your-domain>/manifest.webmanifest
+bubblewrap init --manifest=https://simplecal.mattkaydev.com/manifest.webmanifest
 bubblewrap build
 ```
 
@@ -49,14 +49,14 @@ So Chrome hides the browser address bar and launches the TWA in full-screen nati
 3. Update `src/CalorieTracker.Web/wwwroot/.well-known/assetlinks.json` with:
    - Your real `package_name`
    - Your Play App Signing SHA-256 fingerprint (and optionally your upload key fingerprint for local testing).
-4. Commit, push, and verify `https://<your-domain>/.well-known/assetlinks.json` returns valid JSON (`Content-Type: application/json`).
+4. Commit, push, and verify `https://simplecal.mattkaydev.com/.well-known/assetlinks.json` returns valid JSON (`Content-Type: application/json`).
 
 ---
 
 ## 4. Google Play Console Store Checklist
 
-- **Privacy Policy URL:** `https://<your-domain>/privacy.html`
-- **Account Deletion URL:** `https://<your-domain>/delete-account.html`
+- **Privacy Policy URL:** `https://simplecal.mattkaydev.com/privacy.html`
+- **Account Deletion URL:** `https://simplecal.mattkaydev.com/delete-account.html`
 - **Health Apps Declaration:** Select **Nutrition** and **Activity & Fitness** (the app includes a "general wellness / not medical advice" disclaimer in Terms & Privacy Policy).
 - **Data Safety Form:**
   - Local SQLite data stays on-device.
