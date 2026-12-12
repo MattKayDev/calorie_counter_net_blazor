@@ -112,7 +112,7 @@
             initPromises[name] = (async () => {
                 if (!SQL) {
                     SQL = await window.initSqlJs({
-                        locateFile: file => `lib/sqljs/${file}`
+                        locateFile: file => new URL(`lib/sqljs/${file}`, document.baseURI).href
                     });
                 }
 

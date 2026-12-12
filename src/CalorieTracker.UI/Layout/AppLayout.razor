@@ -14,6 +14,16 @@
 @inject NavigationManager Nav
 @implements IDisposable
 
+@if (_checkingAccess)
+{
+    <div class="ct-shell ct-shell-loading" aria-busy="true">
+        <div class="ct-shell-loading-inner">
+            <span class="ct-spinner ct-spinner-lg" aria-hidden="true"></span>
+        </div>
+    </div>
+}
+else
+{
 <div class="ct-shell"
      data-title-align="@(LayoutState.PageTitleAlignment == PageTitleAlignment.Center ? "center" : "left")"
      data-text-scale="@LayoutState.TextScaleKey"
@@ -65,18 +75,18 @@
     }
 
     <nav class="ct-bottom-nav ct-bottom-nav-@LayoutState.BottomNavItemCount @LayoutState.BottomNavSizeClass" aria-label="Main navigation">
-        <NavLink class="ct-nav-item" href="" Match="NavLinkMatch.All">
+        <NavLink class="ct-nav-item" href="app" Match="NavLinkMatch.All">
             <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Diary" Size="@LayoutState.BottomNavIconPixels" /></span>
             <span>Diary</span>
         </NavLink>
         @if (LayoutState.ShowFoodsInBottomNav)
         {
-            <NavLink class="ct-nav-item" href="foods">
+            <NavLink class="ct-nav-item" href="app/foods">
                 <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Foods" Size="@LayoutState.BottomNavIconPixels" /></span>
                 <span>Foods</span>
             </NavLink>
         }
-        <NavLink class="ct-nav-item" href="progress">
+        <NavLink class="ct-nav-item" href="app/progress">
             <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Progress" Size="@LayoutState.BottomNavIconPixels" /></span>
             <span>Progress</span>
         </NavLink>
@@ -89,7 +99,7 @@
         }
         @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.BottomMenu)
         {
-            <NavLink class="ct-nav-item" href="settings">
+            <NavLink class="ct-nav-item" href="app/settings">
                 <span class="ct-nav-icon"><AppIcon Name="@AppIcons.Settings" Size="@LayoutState.BottomNavIconPixels" /></span>
                 <span>Settings</span>
             </NavLink>
@@ -98,9 +108,11 @@
 </div>
 
 <OnboardingModal IsOpen="_showOnboarding" OnCompleted="CompleteOnboardingAsync" />
+}
 
 @code {
     private const string OnboardingDoneKey = "ct.onboarding.completed.v1";
+    private bool _checkingAccess = true;
     private bool _updateDismissed;
     private bool _showIosInstallBanner;
     private bool _showOnboarding;
@@ -111,6 +123,7 @@
         Connectivity.ConnectivityChanged += HandleConnectivityChanged;
         Connectivity.AppResumed += HandleAppResumed;
         LayoutState.Changed += HandleLayoutStateChanged;
+
         try
         {
             var profile = await ProfileRepo.GetOrCreateAsync();
@@ -122,15 +135,41 @@
             // ignore theme sync errors during early init
         }
 
+        await Auth.InitializeAsync();
+        if (!await CanAccessAppAsync())
+        {
+            var rel = Nav.ToBaseRelativePath(Nav.Uri);
+            var target = string.IsNullOrWhiteSpace(rel)
+                ? $"{Nav.BaseUri}?signin=1"
+                : $"{Nav.BaseUri}?signin=1&returnUrl={Uri.EscapeDataString(rel)}";
+            Nav.NavigateTo(target, replace: true);
+            return;
+        }
+
+        _checkingAccess = false;
         await Connectivity.StartWatchingAsync();
         await AppUpdate.StartWatchingAsync();
         _showIosInstallBanner = await PwaInstall.ShouldShowIosInstallBannerAsync();
-        _ = InitializeAuthAndCatalogAsync();
+        _ = RunPostAccessSetupAsync();
     }
 
-    private async Task InitializeAuthAndCatalogAsync()
+    private async Task<bool> CanAccessAppAsync()
     {
-        await Auth.InitializeAsync();
+        var isStandalone = await PwaInstall.IsStandaloneOrNativeAppAsync();
+        var guestOptedIn = string.Equals(
+            await KeyValueStorage.GetAsync(WebAccessKeys.GuestOptInKey),
+            "1",
+            StringComparison.Ordinal);
+
+        return WebAccessPolicy.CanAccessApp(
+            Auth.IsAuthenticated,
+            isStandalone,
+            guestOptedIn,
+            Nav.Uri);
+    }
+
+    private async Task RunPostAccessSetupAsync()
+    {
         if (Auth.IsAuthenticated && Connectivity.IsOnline)
         {
             var res = await PersonalSync.SyncNowAsync();
@@ -234,9 +273,10 @@
     {
         LayoutState.RequestOpenCalendar();
         var rel = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].Trim('/');
-        if (!string.IsNullOrEmpty(rel))
+        if (!string.Equals(rel, "app", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(rel, "app/diary", StringComparison.OrdinalIgnoreCase))
         {
-            Nav.NavigateTo("");
+            Nav.NavigateTo("app");
         }
     }
 

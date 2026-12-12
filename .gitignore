@@ -485,3 +485,7 @@ publish/
 
 # Local ignored folder
 ignored/
+
+# Local Playwright E2E environment & browser profiles
+tests/e2e/.venv/
+tests/e2e/.profiles/

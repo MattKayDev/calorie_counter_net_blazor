@@ -69,4 +69,16 @@ public sealed class BrowserPwaInstallService : IPwaInstallService
     {
         return _storage.SetAsync(CameraTipDismissedKey, "1");
     }
+
+    public async Task<bool> IsStandaloneOrNativeAppAsync()
+    {
+        try
+        {
+            return await _js.InvokeAsync<bool>("pwaInstallBridge.isStandaloneOrTwa");
+        }
+        catch
+        {
+            return false;
+        }
+    }
 }

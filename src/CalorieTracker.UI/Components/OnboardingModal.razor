@@ -146,7 +146,7 @@
     {
         await SaveSelectionsAsync();
         await OnCompleted.InvokeAsync();
-        Nav.NavigateTo("settings?section=account");
+        Nav.NavigateTo("app/settings?section=account");
     }
 
     private async Task SaveSelectionsAsync()

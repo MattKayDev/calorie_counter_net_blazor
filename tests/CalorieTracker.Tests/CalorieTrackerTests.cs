@@ -2010,4 +2010,72 @@ public class SqliteRepositoryAndLookupTests
         var loadedFood = await foodRepo.GetByIdAsync(food.Id);
         Assert.Equal("https://images.openfoodfacts.org/images/products/test/front_en.200.jpg", loadedFood!.ImageUrl);
     }
+
+    [Fact]
+    public void WebAccessPolicy_EnforcesWebSignIn_AllowsTwaGuest_AndSanitizesReturnUrls()
+    {
+        // Unauthenticated browser user hitting /app directly must go through landing page sign-in / guest button
+        Assert.False(WebAccessPolicy.CanAccessApp(false, false, false, "https://example.com/app"));
+        Assert.False(WebAccessPolicy.CanAccessApp(false, false, false, "https://example.com/app/settings?invite=ABC123"));
+
+        // Signed-in web user is allowed
+        Assert.True(WebAccessPolicy.CanAccessApp(true, false, false, "https://example.com/app"));
+
+        // Android TWA / installed Home Screen PWA / native MAUI is always allowed straight into /app (Guest Mode)
+        Assert.True(WebAccessPolicy.CanAccessApp(false, true, false, "https://example.com/app"));
+
+        // Browser user who explicitly clicked "Continue as Guest (Local Only)" is allowed
+        Assert.True(WebAccessPolicy.CanAccessApp(false, false, true, "https://example.com/app"));
+
+        // Public shared food/meal snapshot links (?import=...) open directly without blocking
+        Assert.True(WebAccessPolicy.CanAccessApp(false, false, false, "https://example.com/app/foods?import=MEAL42"));
+
+        // Valid internal return URLs are preserved cleanly
+        Assert.Equal("app", WebAccessPolicy.SanitizeReturnUrl("/app"));
+        Assert.Equal("app/settings?invite=XYZ999", WebAccessPolicy.SanitizeReturnUrl("app/settings?invite=XYZ999"));
+        Assert.Equal("app/foods?import=CODE1", WebAccessPolicy.SanitizeReturnUrl("/app/foods?import=CODE1"));
+        Assert.Equal("foods?import=CODE1", WebAccessPolicy.SanitizeReturnUrl("foods?import=CODE1"));
+        Assert.Equal("progress", WebAccessPolicy.SanitizeReturnUrl("/progress"));
+
+        // Open-redirect and invalid paths are safely rejected
+        Assert.Null(WebAccessPolicy.SanitizeReturnUrl("https://evil.example/phish"));
+        Assert.Null(WebAccessPolicy.SanitizeReturnUrl("//evil.example/app"));
+        Assert.Null(WebAccessPolicy.SanitizeReturnUrl("javascript:alert(1)"));
+        Assert.Null(WebAccessPolicy.SanitizeReturnUrl("app-evil.com"));
+        Assert.Null(WebAccessPolicy.SanitizeReturnUrl(""));
+    }
+
+    [Fact]
+    public void CustomFood_PerServingToPer100Conversion_LogsExactServingCalories()
+    {
+        // White Coffee: 350 ml serving = 50 kcal -> stored per 100ml as (50 / 350) * 100
+        const double servingSizeMl = 350.0;
+        const double kcalPerServing = 50.0;
+        const double proteinPerServing = 2.8;
+        const double carbsPerServing = 4.2;
+        const double fatPerServing = 2.1;
+
+        var food = new FoodItem
+        {
+            Name = "White Coffee",
+            ServingDescription = "1 mug",
+            ServingSizeG = servingSizeMl,
+            MeasurementUnit = "ml",
+            CaloriesPer100G = kcalPerServing / servingSizeMl * 100.0,
+            ProteinPer100G = proteinPerServing / servingSizeMl * 100.0,
+            CarbsPer100G = carbsPerServing / servingSizeMl * 100.0,
+            FatPer100G = fatPerServing / servingSizeMl * 100.0
+        };
+
+        // Logging 1 serving (350ml) must calculate back to exactly 50 kcal
+        var loggedOneServing = food.NutrientsForGrams(350.0);
+        Assert.Equal(50.0, loggedOneServing.CaloriesKcal, precision: 2);
+        Assert.Equal(2.8, loggedOneServing.ProteinG, precision: 2);
+        Assert.Equal(4.2, loggedOneServing.CarbsG, precision: 2);
+        Assert.Equal(2.1, loggedOneServing.FatG, precision: 2);
+
+        // Logging 0.5 servings (175ml) yields exactly 25 kcal
+        var loggedHalfServing = food.NutrientsForGrams(175.0);
+        Assert.Equal(25.0, loggedHalfServing.CaloriesKcal, precision: 2);
+    }
 }

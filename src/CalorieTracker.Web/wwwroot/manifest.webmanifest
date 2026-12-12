@@ -1,11 +1,11 @@
 {
-  "id": "./",
+  "id": "./app",
   "name": "Calorie Tracker",
   "short_name": "Calories",
   "description": "Free, local-first calorie, nutrient, and body-metrics tracker with offline SQLite storage, barcode scanning, and optional cross-device sync.",
   "lang": "en",
   "dir": "ltr",
-  "start_url": "./",
+  "start_url": "./app",
   "scope": "./",
   "display": "standalone",
   "display_override": [
@@ -52,7 +52,7 @@
       "name": "Today's Diary",
       "short_name": "Diary",
       "description": "Open today's calorie and macro diary",
-      "url": "./",
+      "url": "./app",
       "icons": [
         {
           "src": "icon-192.png",
@@ -65,7 +65,7 @@
       "name": "Foods & Barcode",
       "short_name": "Foods",
       "description": "Search foods, scan a barcode, or log saved meals",
-      "url": "./foods",
+      "url": "./app/foods",
       "icons": [
         {
           "src": "icon-192.png",
@@ -78,7 +78,7 @@
       "name": "Body & Progress",
       "short_name": "Progress",
       "description": "View weight trends, BMI, body fat, and calorie charts",
-      "url": "./progress",
+      "url": "./app/progress",
       "icons": [
         {
           "src": "icon-192.png",

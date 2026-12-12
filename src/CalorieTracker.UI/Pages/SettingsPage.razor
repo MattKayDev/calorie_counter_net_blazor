@@ -1,3 +1,4 @@
+@page "/app/settings"
 @page "/settings"
 @using System.Globalization
 @inject IUserProfileRepository ProfileRepo
@@ -15,6 +16,8 @@
 @inject IErrorLogService ErrorLog
 @inject ReminderNotificationService Reminders
 @inject IClipboardService Clipboard
+@inject IPwaInstallService PwaInstall
+@inject IKeyValueStorage KeyValueStorage
 @inject AppLayoutState LayoutState
 @inject DiaryService Diary
 @inject NavigationManager Nav
@@ -25,7 +28,7 @@
         <div class="ct-topbar-left">
             @if (_section == SettingsSection.Menu)
             {
-                <button class="ct-cog-btn" title="Back to Diary" @onclick='() => Nav.NavigateTo("")'><AppIcon Name="@AppIcons.ArrowLeft" Size="20" /></button>
+                <button class="ct-cog-btn" title="Back to Diary" @onclick='() => Nav.NavigateTo("app")'><AppIcon Name="@AppIcons.ArrowLeft" Size="20" /></button>
                 <div class="ct-brand">Settings</div>
             }
             else
@@ -95,7 +98,7 @@
                 <span class="ct-menu-chevron"><AppIcon Name="@AppIcons.ChevronRight" Size="18" /></span>
             </button>
 
-            <button class="ct-menu-row" @onclick='() => Nav.NavigateTo("foods")'>
+            <button class="ct-menu-row" @onclick='() => Nav.NavigateTo("app/foods")'>
                 <div class="ct-menu-left">
                     <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Barcode" Size="20" /></div>
                     <div>
@@ -131,7 +134,12 @@
             </button>
         </div>
 
-        <div style="display:flex; justify-content:center; align-items:center; gap:10px; font-size:0.78rem; padding:4px 0 8px;">
+        <div style="display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:10px; font-size:0.78rem; padding:4px 0 8px;">
+            @if (!_isStandaloneOrNative)
+            {
+                <a class="ct-link-btn" style="text-decoration:none;" href="@Nav.BaseUri">Home</a>
+                <span class="ct-muted">•</span>
+            }
             <button type="button" class="ct-link-btn" @onclick="() => OpenLegalAsync(false)">Privacy Policy</button>
             <span class="ct-muted">•</span>
             <button type="button" class="ct-link-btn" @onclick="() => OpenLegalAsync(true)">Terms of Service</button>
@@ -1396,7 +1404,7 @@
                                     <div class="ct-entry-name">@s.OwnerLabel's Diary</div>
                                     <div class="ct-entry-meta">@(s.ShareBodyMetrics ? "Diary + Weight (Read-only)" : "Diary only (Read-only)")</div>
                                 </div>
-                                <button class="ct-btn ct-btn-primary ct-btn-sm" @onclick='() => Nav.NavigateTo($"shared-diary/{s.OwnerUserId}")'>
+                                <button class="ct-btn ct-btn-primary ct-btn-sm" @onclick='() => Nav.NavigateTo($"app/shared-diary/{s.OwnerUserId}")'>
                                     View
                                 </button>
                             </div>
@@ -1899,6 +1907,7 @@
     private long? _personalDbBytes;
     private long? _foodsDbBytes;
     private bool _loadingDbSizes;
+    private bool _isStandaloneOrNative = true;
     private string? _status;
 
     private static readonly (string Icon, string Label)[] _mealIconOptions =
@@ -1944,6 +1953,7 @@
         Connectivity.ConnectivityChanged += HandleAuthOrConnectivityChanged;
         PersonalSync.SyncStateChanged += HandleAuthOrConnectivityChanged;
         _updateAvailable = AppUpdate.IsUpdateAvailable;
+        _isStandaloneOrNative = await PwaInstall.IsStandaloneOrNativeAppAsync();
         await Auth.InitializeAsync();
         await ReloadAsync();
 
@@ -2334,7 +2344,7 @@
     private async Task CopyInviteLinkAsync(string code)
     {
         var baseUri = Nav.BaseUri.TrimEnd('/');
-        var link = $"{baseUri}/settings?invite={Uri.EscapeDataString(code)}";
+        var link = $"{baseUri}/app/settings?invite={Uri.EscapeDataString(code)}";
         if (await Clipboard.CopyTextAsync(link))
             _status = "Copied shareable diary invite link!";
     }
@@ -2503,6 +2513,12 @@
         try
         {
             await Auth.SignOutAsync();
+            if (!_isStandaloneOrNative)
+            {
+                await KeyValueStorage.RemoveAsync(WebAccessKeys.GuestOptInKey);
+                Nav.NavigateTo(Nav.BaseUri, replace: true);
+                return;
+            }
             _status = "Signed out. Your local data remains safely on this device.";
         }
         finally
@@ -2669,6 +2685,12 @@
 
             _deleteAccountModalOpen = false;
             _deleteConfirmText = string.Empty;
+            if (!_isStandaloneOrNative)
+            {
+                await KeyValueStorage.RemoveAsync(WebAccessKeys.GuestOptInKey);
+                Nav.NavigateTo(Nav.BaseUri, replace: true);
+                return;
+            }
             _status = _deleteWipeLocal
                 ? "Your cloud account and local device data have been deleted."
                 : "Your cloud account has been permanently deleted. Your local device data remains offline.";

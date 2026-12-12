@@ -1,3 +1,4 @@
+@page "/app/shared-diary/{OwnerUserId:guid}"
 @page "/shared-diary/{OwnerUserId:guid}"
 @inject ISupabaseSharingService Sharing
 @inject IAuthService Auth
@@ -7,7 +8,7 @@
     <div class="ct-topbar">
         <div class="ct-topbar-row">
             <div class="ct-topbar-left">
-                <button class="ct-cog-btn" title="Back to Settings" @onclick='() => Nav.NavigateTo("settings")'>
+                <button class="ct-cog-btn" title="Back to Settings" @onclick='() => Nav.NavigateTo("app/settings")'>
                     <AppIcon Name="@AppIcons.ArrowLeft" Size="20" />
                 </button>
                 <div class="ct-brand">@(_ownerLabel)'s Diary</div>
@@ -33,7 +34,7 @@
         {
             <div class="ct-card" style="text-align:center; padding:24px;">
                 <div class="ct-muted" style="margin-bottom:12px;">@(_error ?? "Could not load shared diary.")</div>
-                <button class="ct-btn ct-btn-soft" @onclick='() => Nav.NavigateTo("settings")'>Back to Settings</button>
+                <button class="ct-btn ct-btn-soft" @onclick='() => Nav.NavigateTo("app/settings")'>Back to Settings</button>
             </div>
         }
         else

@@ -1,4 +1,5 @@
-@page "/"
+@page "/app"
+@page "/app/diary"
 @using System.Globalization
 @inject IUserProfileRepository ProfileRepo
 @inject IMealSlotRepository SlotRepo
@@ -15,7 +16,7 @@
         <div class="ct-topbar-left">
             @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.TopLeft)
             {
-                <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+                <a class="ct-cog-btn" href="app/settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
             }
             else if (LayoutState.CalendarButtonPlacement == NavButtonPlacement.TopLeft)
             {
@@ -35,7 +36,7 @@
             }
             @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.TopRight)
             {
-                <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+                <a class="ct-cog-btn" href="app/settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
             }
         </div>
     </div>

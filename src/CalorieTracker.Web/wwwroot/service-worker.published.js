@@ -14,7 +14,7 @@ self.addEventListener('message', event => {
 const cacheNamePrefix = 'offline-cache-';
 const cacheName = `${cacheNamePrefix}${self.assetsManifest.version}`;
 const offlineAssetsInclude = [ /\.dll$/, /\.pdb$/, /\.wasm/, /\.html/, /\.js$/, /\.json$/, /\.css$/, /\.woff$/, /\.png$/, /\.jpe?g$/, /\.gif$/, /\.ico$/, /\.svg$/, /\.blat$/, /\.dat$/, /\.webmanifest$/ ];
-const offlineAssetsExclude = [ /^service-worker\.js$/ ];
+const offlineAssetsExclude = [ /^service-worker\.js$/, /^\.well-known\// ];
 
 // Automatically adapts to root hosting (local/Hostinger) and subfolder hosting (GitHub Pages)
 const baseUrl = new URL(self.registration.scope);
@@ -57,7 +57,7 @@ async function onFetch(event) {
             && !isStaticStandalonePage
             && !manifestUrlList.some(url => url === event.request.url);
 
-        const request = shouldServeIndexHtml ? 'index.html' : event.request;
+        const request = shouldServeIndexHtml ? new URL('index.html', baseUrl).href : event.request;
         const cache = await caches.open(cacheName);
         cachedResponse = await cache.match(request);
     }
@@ -95,7 +95,7 @@ self.addEventListener('notificationclick', event => {
             for (const client of clientList) {
                 if ('focus' in client) return client.focus();
             }
-            if (self.clients.openWindow) return self.clients.openWindow(self.registration.scope || './');
+            if (self.clients.openWindow) return self.clients.openWindow(new URL('app', baseUrl).href);
         })
     );
 });

@@ -1,0 +1,1075 @@
+@page "/"
+@layout LandingLayout
+@inject IAuthService Auth
+@inject IPersonalSyncService PersonalSync
+@inject IPwaInstallService PwaInstall
+@inject IKeyValueStorage KeyValueStorage
+@inject IUserProfileRepository ProfileRepo
+@inject IThemeService ThemeService
+@inject IConnectivityService Connectivity
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+@if (_checkingRedirect)
+{
+    <div class="ct-landing-loading" aria-busy="true">
+        <span class="ct-spinner ct-spinner-lg" aria-hidden="true"></span>
+    </div>
+}
+else
+{
+    <div class="ct-landing">
+        <!-- Sticky Top Bar -->
+        <header class="ct-landing-header">
+            <div class="ct-landing-container ct-landing-nav-inner">
+                <a class="ct-landing-brand" href="@Nav.BaseUri">
+                    <img src="icon-512.png" alt="Calorie Tracker app icon" class="ct-landing-brand-icon" width="36" height="36" />
+                    <span class="ct-landing-brand-name">Calorie Tracker</span>
+                </a>
+
+                <nav class="ct-landing-nav-links" aria-label="Landing navigation">
+                    <button type="button" class="ct-landing-nav-link" @onclick='() => ScrollToSectionAsync("screenshots")'>Screenshots</button>
+                    <button type="button" class="ct-landing-nav-link" @onclick='() => ScrollToSectionAsync("features")'>Features</button>
+                    <button type="button" class="ct-landing-nav-link" @onclick='() => ScrollToSectionAsync("mobile-app")'>Mobile App</button>
+                    <a class="ct-landing-nav-link" href="privacy.html">Privacy</a>
+                </nav>
+
+                <div class="ct-landing-nav-actions">
+                    <button type="button"
+                            class="ct-landing-theme-btn"
+                            title="@(_isDarkMode ? "Switch to light mode" : "Switch to dark mode")"
+                            aria-label="@(_isDarkMode ? "Switch to light mode" : "Switch to dark mode")"
+                            @onclick="ToggleThemeAsync">
+                        <AppIcon Name="@(_isDarkMode ? AppIcons.LightMode : AppIcons.DarkMode)" Size="18" />
+                    </button>
+
+                    @if (Auth.IsAuthenticated)
+                    {
+                        <button type="button" class="ct-btn ct-btn-primary ct-btn-sm" @onclick="OpenAppAsync">
+                            Open App
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="ct-btn ct-btn-primary ct-btn-sm" @onclick="FocusAuthCardAsync">
+                            Sign In
+                        </button>
+                    }
+                </div>
+            </div>
+        </header>
+
+        <!-- Split Hero Section -->
+        <section class="ct-landing-hero">
+            <div class="ct-landing-container ct-landing-hero-grid">
+                <!-- Left: Headline & Trust Highlights -->
+                <div class="ct-landing-hero-copy">
+                    <div class="ct-landing-eyebrow">
+                        <span class="ct-landing-eyebrow-dot" aria-hidden="true"></span>
+                        <span>Free • Local-First Privacy • No Ads</span>
+                    </div>
+
+                    <h1 class="ct-landing-h1">
+                        Track calories effortlessly, on your own terms.
+                    </h1>
+
+                    <p class="ct-landing-lead">
+                        Log meals in seconds with a free barcode scanner, see live calorie and macro rings, and keep your diary private with offline SQLite storage — plus optional free cloud sync across your devices.
+                    </p>
+
+                    <ul class="ct-landing-highlights">
+                        <li>
+                            <span class="ct-landing-check-icon"><AppIcon Name="@AppIcons.Barcode" Size="18" /></span>
+                            <span><strong>Free barcode &amp; food search</strong> — scan groceries, build custom foods, and save favorite meals.</span>
+                        </li>
+                        <li>
+                            <span class="ct-landing-check-icon"><AppIcon Name="@AppIcons.Database" Size="18" /></span>
+                            <span><strong>Offline-first &amp; private</strong> — works without internet with full CSV and SQLite backup exports.</span>
+                        </li>
+                        <li>
+                            <span class="ct-landing-check-icon"><AppIcon Name="@AppIcons.Palette" Size="18" /></span>
+                            <span><strong>Tailored to you</strong> — dark mode, seasonal themes, goal weight planner, and custom layouts.</span>
+                        </li>
+                    </ul>
+
+                    <div class="ct-landing-stats-row">
+                        <div class="ct-landing-stat-pill">
+                            <strong>0 Ads</strong>
+                            <span>No clutter or popups</span>
+                        </div>
+                        <div class="ct-landing-stat-pill">
+                            <strong>Offline Ready</strong>
+                            <span>Split local SQLite</span>
+                        </div>
+                        <div class="ct-landing-stat-pill">
+                            <strong>Every Screen</strong>
+                            <span>Web • iPhone • Android</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Interactive Sign-In / Guest Access Card -->
+                <div class="ct-landing-auth-wrap" id="auth-card">
+                    <div class="ct-landing-auth-card">
+                        @if (_redirectedForSignIn && !Auth.IsAuthenticated)
+                        {
+                            <div class="ct-alert ct-alert-info" style="margin-bottom:14px;">
+                                Sign in to open the Calorie Tracker web app, or continue locally in this browser as a guest.
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(_authError))
+                        {
+                            <div class="ct-alert ct-alert-error" role="alert" style="margin-bottom:12px;">@_authError</div>
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(_authInfo))
+                        {
+                            <div class="ct-alert ct-alert-success" role="status" style="margin-bottom:12px;">@_authInfo</div>
+                        }
+
+                        @if (Auth.IsAuthenticated && Auth.CurrentSession is not null)
+                        {
+                            <div class="ct-landing-signedin">
+                                <div class="ct-landing-signedin-badge">
+                                    <AppIcon Name="@AppIcons.Cloud" Size="24" />
+                                </div>
+                                <h2 class="ct-landing-card-title" style="margin-bottom:4px;">Welcome back</h2>
+                                <p class="ct-muted" style="margin:0 0 12px;">
+                                    Signed in as <strong>@Auth.CurrentSession.Email</strong>
+                                </p>
+                                <div style="margin-bottom:18px;">
+                                    <span class="ct-badge ct-badge-green">
+                                        @SupabaseAuthService.FormatTierName(Auth.CurrentTier) Account
+                                    </span>
+                                </div>
+
+                                <button type="button"
+                                        class="ct-btn ct-btn-primary ct-landing-btn-lg"
+                                        style="width:100%;"
+                                        disabled="@_authBusy"
+                                        @onclick="OpenAppAsync">
+                                    Open My Diary
+                                </button>
+
+                                <button type="button"
+                                        class="ct-btn ct-btn-outline"
+                                        style="width:100%; margin-top:10px;"
+                                        disabled="@_authBusy"
+                                        @onclick="SignOutAsync">
+                                    @(_authBusy ? "Signing out..." : "Sign Out")
+                                </button>
+                            </div>
+                        }
+                        else if (_awaitingOtp)
+                        {
+                            <h2 class="ct-landing-card-title">Verify your email</h2>
+                            <p class="ct-muted" style="margin:0 0 14px; line-height:1.45;">
+                                Enter the 6-digit code sent to <strong>@_email.Trim()</strong> to finish creating your account.
+                            </p>
+
+                            <form @onsubmit="VerifySignUpOtpAsync" @onsubmit:preventDefault="true">
+                                <div class="ct-field">
+                                    <label class="ct-label" for="landing-otp">Verification Code</label>
+                                    <input id="landing-otp"
+                                           class="ct-input"
+                                           type="text"
+                                           inputmode="numeric"
+                                           autocomplete="one-time-code"
+                                           maxlength="8"
+                                           placeholder="123456"
+                                           @bind="_otpCode" />
+                                </div>
+
+                                <button type="submit"
+                                        class="ct-btn ct-btn-primary ct-landing-btn-lg"
+                                        style="width:100%;"
+                                        disabled="@_authBusy">
+                                    @(_authBusy ? "Verifying..." : "Verify & Open App")
+                                </button>
+                            </form>
+
+                            <button type="button"
+                                    class="ct-btn ct-btn-outline"
+                                    style="width:100%; margin-top:10px;"
+                                    disabled="@_authBusy"
+                                    @onclick="CancelOtp">
+                                Back
+                            </button>
+                        }
+                        else if (_forgotMode)
+                        {
+                            <h2 class="ct-landing-card-title">Reset your password</h2>
+                            <p class="ct-muted" style="margin:0 0 14px; line-height:1.45;">
+                                @(_resetCodeSent
+                                    ? $"Enter the 6-digit reset code emailed to {_email.Trim()} along with your new password."
+                                    : "Enter your account email and we'll send you a 6-digit password reset code.")
+                            </p>
+
+                            @if (!_resetCodeSent)
+                            {
+                                <form @onsubmit="SendPasswordResetCodeAsync" @onsubmit:preventDefault="true">
+                                    <div class="ct-field">
+                                        <label class="ct-label" for="landing-reset-email">Email</label>
+                                        <input id="landing-reset-email"
+                                               class="ct-input"
+                                               type="email"
+                                               autocomplete="email"
+                                               placeholder="you@example.com"
+                                               @bind="_email" />
+                                    </div>
+
+                                    <button type="submit"
+                                            class="ct-btn ct-btn-primary ct-landing-btn-lg"
+                                            style="width:100%;"
+                                            disabled="@_authBusy">
+                                        @(_authBusy ? "Sending code..." : "Send Reset Code")
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form @onsubmit="CompletePasswordResetAsync" @onsubmit:preventDefault="true">
+                                    <div class="ct-field">
+                                        <label class="ct-label" for="landing-reset-code">6-Digit Code</label>
+                                        <input id="landing-reset-code"
+                                               class="ct-input"
+                                               type="text"
+                                               inputmode="numeric"
+                                               autocomplete="one-time-code"
+                                               maxlength="8"
+                                               placeholder="123456"
+                                               @bind="_otpCode" />
+                                    </div>
+
+                                    <div class="ct-field">
+                                        <label class="ct-label" for="landing-reset-pass">New Password</label>
+                                        <input id="landing-reset-pass"
+                                               class="ct-input"
+                                               type="password"
+                                               autocomplete="new-password"
+                                               placeholder="At least 6 characters"
+                                               @bind="_newPassword" />
+                                    </div>
+
+                                    <div class="ct-field">
+                                        <label class="ct-label" for="landing-reset-confirm">Confirm New Password</label>
+                                        <input id="landing-reset-confirm"
+                                               class="ct-input"
+                                               type="password"
+                                               autocomplete="new-password"
+                                               placeholder="Re-enter new password"
+                                               @bind="_confirmPassword" />
+                                    </div>
+
+                                    <button type="submit"
+                                            class="ct-btn ct-btn-primary ct-landing-btn-lg"
+                                            style="width:100%;"
+                                            disabled="@_authBusy">
+                                        @(_authBusy ? "Updating password..." : "Reset Password & Open App")
+                                    </button>
+                                </form>
+                            }
+
+                            <button type="button"
+                                    class="ct-btn ct-btn-outline"
+                                    style="width:100%; margin-top:10px;"
+                                    disabled="@_authBusy"
+                                    @onclick="ExitForgotMode">
+                                Back to Sign In
+                            </button>
+                        }
+                        else
+                        {
+                            <div class="ct-tabs" style="margin-bottom:16px;">
+                                <button type="button"
+                                        class="ct-tab @(!_isSignUpTab ? "active" : "")"
+                                        @onclick="() => SwitchAuthTab(false)">
+                                    Sign In
+                                </button>
+                                <button type="button"
+                                        class="ct-tab @(_isSignUpTab ? "active" : "")"
+                                        @onclick="() => SwitchAuthTab(true)">
+                                    Create Account
+                                </button>
+                            </div>
+
+                            <h2 class="ct-landing-card-title">
+                                @(_isSignUpTab ? "Create your free account" : "Sign in to your diary")
+                            </h2>
+                            <p class="ct-muted" style="margin:0 0 14px; font-size:0.84rem;">
+                                @(_isSignUpTab
+                                    ? "Sync your diary, goals, and custom foods across every device."
+                                    : "Access your synced diary, custom foods, and progress charts.")
+                            </p>
+
+                            <form @onsubmit="SubmitAuthAsync" @onsubmit:preventDefault="true">
+                                <div class="ct-field">
+                                    <label class="ct-label" for="landing-email">Email</label>
+                                    <input id="landing-email"
+                                           class="ct-input"
+                                           type="email"
+                                           autocomplete="email"
+                                           placeholder="you@example.com"
+                                           @bind="_email" />
+                                </div>
+
+                                <div class="ct-field">
+                                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
+                                        <label class="ct-label" for="landing-password" style="margin-bottom:0;">Password</label>
+                                        @if (!_isSignUpTab)
+                                        {
+                                            <button type="button" class="ct-link-btn" style="font-size:0.78rem;" @onclick="EnterForgotMode">
+                                                Forgot password?
+                                            </button>
+                                        }
+                                    </div>
+                                    <input id="landing-password"
+                                           class="ct-input"
+                                           type="password"
+                                           autocomplete="@(_isSignUpTab ? "new-password" : "current-password")"
+                                           placeholder="@(_isSignUpTab ? "At least 6 characters" : "Your password")"
+                                           @bind="_password" />
+                                </div>
+
+                                @if (_isSignUpTab)
+                                {
+                                    <div class="ct-field">
+                                        <label class="ct-label" for="landing-confirm">Confirm Password</label>
+                                        <input id="landing-confirm"
+                                               class="ct-input"
+                                               type="password"
+                                               autocomplete="new-password"
+                                               placeholder="Re-enter password"
+                                               @bind="_confirmPassword" />
+                                    </div>
+                                }
+
+                                <button type="submit"
+                                        class="ct-btn ct-btn-primary ct-landing-btn-lg"
+                                        style="width:100%;"
+                                        disabled="@(_authBusy || !Auth.IsConfigured)">
+                                    @if (_authBusy)
+                                    {
+                                        <span>@(_isSignUpTab ? "Creating account..." : "Signing in...")</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@(_isSignUpTab ? "Create Free Account" : "Sign In & Open App")</span>
+                                    }
+                                </button>
+                            </form>
+
+                            <div class="ct-landing-divider" role="separator">
+                                <span>or</span>
+                            </div>
+
+                            <button type="button"
+                                    class="ct-btn ct-btn-soft ct-landing-btn-lg"
+                                    style="width:100%;"
+                                    disabled="@_authBusy"
+                                    @onclick="ContinueAsGuestAsync">
+                                Continue as Guest (Local Only)
+                            </button>
+
+                            <p class="ct-landing-guest-note">
+                                Guest mode stores your diary privately on this device — no email required. You can create an account later anytime.
+                            </p>
+                        }
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- App Screenshots Showcase -->
+        <section id="screenshots" class="ct-landing-section ct-landing-section-alt">
+            <div class="ct-landing-container">
+                <div class="ct-landing-section-head">
+                    <div class="ct-landing-kicker">Inside the App</div>
+                    <h2 class="ct-landing-h2">Clean, fast, and built for everyday logging</h2>
+                    <p class="ct-landing-section-sub">
+                        Take a closer look at every screen — tap any preview to zoom in.
+                    </p>
+                </div>
+
+                <div class="ct-landing-showcase-grid">
+                    @for (var i = 0; i < _screenshots.Length; i++)
+                    {
+                        var idx = i;
+                        var shot = _screenshots[i];
+                        <button type="button"
+                                class="ct-landing-shot-card"
+                                @onclick="() => OpenLightbox(idx)"
+                                aria-label="View full screenshot: @shot.Title">
+                            <div class="ct-landing-phone-frame">
+                                <img src="@shot.Src"
+                                     alt="@shot.Alt"
+                                     class="ct-landing-phone-img"
+                                     loading="lazy" />
+                            </div>
+                            <div class="ct-landing-shot-meta">
+                                <span class="ct-landing-shot-tag">@shot.Tag</span>
+                                <h3 class="ct-landing-shot-title">@shot.Title</h3>
+                                <p class="ct-landing-shot-desc">@shot.Description</p>
+                            </div>
+                        </button>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <!-- Feature Highlights -->
+        <section id="features" class="ct-landing-section">
+            <div class="ct-landing-container">
+                <div class="ct-landing-section-head">
+                    <div class="ct-landing-kicker">Everything You Need</div>
+                    <h2 class="ct-landing-h2">Thoughtful features without the paywall</h2>
+                    <p class="ct-landing-section-sub">
+                        Designed to stay fast, calm, and completely under your control.
+                    </p>
+                </div>
+
+                <div class="ct-landing-feature-grid">
+                    <article class="ct-landing-feature-card">
+                        <div class="ct-landing-feature-icon"><AppIcon Name="@AppIcons.Barcode" Size="22" /></div>
+                        <h3>Free Barcode &amp; Food Search</h3>
+                        <p>Scan supermarket barcodes with your camera or search thousands of foods, custom entries, and multi-ingredient saved meals.</p>
+                    </article>
+
+                    <article class="ct-landing-feature-card">
+                        <div class="ct-landing-feature-icon"><AppIcon Name="@AppIcons.Database" Size="22" /></div>
+                        <h3>Private Offline SQLite Storage</h3>
+                        <p>Your food diary and body metrics are saved in local SQLite databases right on your device, so logging works even on airplane mode.</p>
+                    </article>
+
+                    <article class="ct-landing-feature-card">
+                        <div class="ct-landing-feature-icon"><AppIcon Name="@AppIcons.Target" Size="22" /></div>
+                        <h3>Goal Weight &amp; Progress Charts</h3>
+                        <p>Calculate realistic daily calorie targets from your pace, track weight, BMI, and body fat, and review 7-day to all-time trends.</p>
+                    </article>
+
+                    <article class="ct-landing-feature-card">
+                        <div class="ct-landing-feature-icon"><AppIcon Name="@AppIcons.Cloud" Size="22" /></div>
+                        <h3>Cloud Sync &amp; Read-Only Sharing</h3>
+                        <p>Sign in to sync across phone and desktop automatically, share food recipes by code, or invite a partner or coach to view your diary.</p>
+                    </article>
+
+                    <article class="ct-landing-feature-card">
+                        <div class="ct-landing-feature-icon"><AppIcon Name="@AppIcons.Palette" Size="22" /></div>
+                        <h3>Themes, Layout &amp; Accessibility</h3>
+                        <p>Switch between light, dark, 8 color accents, and auto seasonal themes. Customize buttons, quick-add style, text scale, and high contrast.</p>
+                    </article>
+
+                    <article class="ct-landing-feature-card">
+                        <div class="ct-landing-feature-icon"><AppIcon Name="@AppIcons.Download" Size="22" /></div>
+                        <h3>Full Data Ownership</h3>
+                        <p>Export your diary or body history to CSV anytime, or download and restore full SQLite backups in one click — zero lock-in.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- Mobile & Web Platforms Section -->
+        <section id="mobile-app" class="ct-landing-section ct-landing-section-alt">
+            <div class="ct-landing-container">
+                <div class="ct-landing-section-head">
+                    <div class="ct-landing-kicker">Use It Anywhere</div>
+                    <h2 class="ct-landing-h2">One diary across web, iPhone, and Android</h2>
+                    <p class="ct-landing-section-sub">
+                        Install it on your home screen for a full-screen mobile experience, with local Guest Mode built right in.
+                    </p>
+                </div>
+
+                <div class="ct-landing-platforms-grid">
+                    <div class="ct-landing-platform-card">
+                        <div class="ct-landing-platform-badge">Android</div>
+                        <h3>Google Play &amp; Chrome</h3>
+                        <p>Our Android app opens straight into the diary with instant offline Guest Mode and optional cloud sync. Install directly from Chrome today — Google Play release coming soon.</p>
+                    </div>
+
+                    <div class="ct-landing-platform-card">
+                        <div class="ct-landing-platform-badge">iPhone &amp; iPad</div>
+                        <h3>Safari Home Screen App</h3>
+                        <p>Open Calorie Tracker in Safari, tap <strong>Share → Add to Home Screen</strong>, and launch it full-screen just like a native iOS app with offline SQLite and barcode scanning.</p>
+                    </div>
+
+                    <div class="ct-landing-platform-card">
+                        <div class="ct-landing-platform-badge">Desktop &amp; Web</div>
+                        <h3>Any Modern Browser</h3>
+                        <p>Sign in from the form above to view your diary, plan recipes, review progress charts, or export CSV reports comfortably from your laptop or desktop.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Final CTA Strip -->
+        <section class="ct-landing-cta-section">
+            <div class="ct-landing-container">
+                <div class="ct-landing-cta-box">
+                    <div>
+                        <h2 class="ct-landing-cta-title">Ready to start tracking smarter?</h2>
+                        <p class="ct-landing-cta-sub">Create a free account to sync everywhere, or try it immediately in local Guest Mode.</p>
+                    </div>
+                    <div class="ct-landing-cta-buttons">
+                        @if (Auth.IsAuthenticated)
+                        {
+                            <button type="button" class="ct-btn ct-landing-cta-white" @onclick="OpenAppAsync">Open My Diary</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="ct-btn ct-landing-cta-white" @onclick="FocusSignUpAsync">Create Free Account</button>
+                            <button type="button" class="ct-btn ct-landing-cta-ghost" @onclick="ContinueAsGuestAsync">Try as Guest</button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="ct-landing-footer">
+            <div class="ct-landing-container ct-landing-footer-inner">
+                <div class="ct-landing-footer-brand">
+                    <img src="icon-512.png" alt="" width="24" height="24" style="border-radius:6px;" />
+                    <span>Calorie Tracker</span>
+                    <span class="ct-muted">•</span>
+                    <span class="ct-muted">@AppInfo.DisplayVersion</span>
+                </div>
+
+                <div class="ct-landing-footer-links">
+                    <a href="privacy.html">Privacy Policy</a>
+                    <a href="delete-account.html">Delete Account</a>
+                    <button type="button" class="ct-landing-footer-btn" @onclick='() => ScrollToSectionAsync("auth-card")'>Sign In</button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Screenshot Lightbox Modal -->
+    @if (_lightboxIndex is int lightboxIdx)
+    {
+        var current = _screenshots[lightboxIdx];
+        <div class="ct-modal-backdrop ct-landing-lightbox-backdrop" @onclick="CloseLightbox" role="dialog" aria-modal="true" aria-label="@current.Title">
+            <div class="ct-landing-lightbox" @onclick:stopPropagation="true">
+                <div class="ct-landing-lightbox-head">
+                    <div>
+                        <div class="ct-landing-shot-tag" style="margin-bottom:2px;">@current.Tag</div>
+                        <strong>@current.Title</strong>
+                    </div>
+                    <button type="button" class="ct-icon-btn" aria-label="Close preview" @onclick="CloseLightbox">
+                        <AppIcon Name="@AppIcons.Close" Size="20" />
+                    </button>
+                </div>
+
+                <div class="ct-landing-lightbox-stage">
+                    <button type="button" class="ct-landing-lightbox-arrow" aria-label="Previous screenshot" @onclick="PrevLightbox">
+                        <AppIcon Name="@AppIcons.ChevronLeft" Size="22" />
+                    </button>
+
+                    <img src="@current.Src" alt="@current.Alt" class="ct-landing-lightbox-img" />
+
+                    <button type="button" class="ct-landing-lightbox-arrow" aria-label="Next screenshot" @onclick="NextLightbox">
+                        <AppIcon Name="@AppIcons.ChevronRight" Size="22" />
+                    </button>
+                </div>
+
+                <p class="ct-landing-lightbox-caption">@current.Description</p>
+            </div>
+        </div>
+    }
+
+    <!-- Local-to-Cloud Merge Modal (if browser already had local guest data before signing in) -->
+    @if (_mergeModalOpen && _pendingMergeSummary is not null)
+    {
+        <div class="ct-modal-backdrop" role="dialog" aria-modal="true" aria-label="Sync local data">
+            <div class="ct-modal" @onclick:stopPropagation="true">
+                <div class="ct-modal-head">
+                    <strong>Sync Existing Local Data?</strong>
+                </div>
+                <div class="ct-modal-body">
+                    <p class="ct-muted" style="margin-top:0; line-height:1.45;">
+                        This browser already has local data (@FormatLocalDataSummary(_pendingMergeSummary)). How would you like to sync with <strong>@Auth.CurrentSession?.Email</strong>?
+                    </p>
+
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <button type="button" class="ct-btn ct-btn-primary" style="width:100%;" disabled="@_mergeBusy" @onclick="MergeLocalAndCloudAsync">
+                            @(_mergeBusy ? "Syncing..." : "Merge Local & Cloud (Recommended)")
+                        </button>
+                        <button type="button" class="ct-btn ct-btn-soft" style="width:100%;" disabled="@_mergeBusy" @onclick="UseCloudDataOnlyAsync">
+                            Use Cloud Account Data Only
+                        </button>
+                        <button type="button" class="ct-btn ct-btn-outline" style="width:100%;" disabled="@_mergeBusy" @onclick="CancelMergeAndSignOutAsync">
+                            Cancel &amp; Keep Local Only
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private sealed record ShowcaseShot(string Src, string Tag, string Title, string Description, string Alt);
+
+    private static readonly ShowcaseShot[] _screenshots =
+    [
+        new("screenshots/diary.png", "Daily Diary", "Calorie Ring & Meal Tracking",
+            "See remaining calories, macro targets, water intake, and quick meal logging at a glance.",
+            "Calorie Tracker daily diary screen showing calorie ring, macro progress, water tracker, and meal slots"),
+        new("screenshots/progress.png", "Analytics", "Weight, BMI & Goal Forecast",
+            "Track weight and body measurements over 7D, 1M, 3M, 1Y, or All-Time with automatic goal date projections.",
+            "Calorie Tracker body and progress analytics screen showing weight trend chart and goal forecast"),
+        new("screenshots/appearance-dark.png", "Personalization", "Dark Mode & Seasonal Themes",
+            "Choose from light or dark mode, 8 full-app color accents, seasonal palettes, and accessible layout options.",
+            "Calorie Tracker dark mode and appearance customization screen"),
+        new("screenshots/settings.png", "Controls & Sync", "Cloud Sync, Sharing & Backups",
+            "Manage your account, share read-only diaries, set reminders, and export CSV or SQLite backups anytime.",
+            "Calorie Tracker settings menu showing Account, Profile, Appearance, Food Library, Updates, and Report a Problem")
+    ];
+
+    private bool _checkingRedirect = true;
+    private bool _redirectedForSignIn;
+    private string? _returnUrl;
+    private bool _isDarkMode;
+    private ColorScheme _activeScheme = ColorScheme.RoyalBlue;
+
+    // Auth state
+    private bool _isSignUpTab;
+    private bool _awaitingOtp;
+    private bool _forgotMode;
+    private bool _resetCodeSent;
+    private bool _authBusy;
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private string _confirmPassword = string.Empty;
+    private string _newPassword = string.Empty;
+    private string _otpCode = string.Empty;
+    private string? _authError;
+    private string? _authInfo;
+
+    // First-login merge state
+    private bool _mergeModalOpen;
+    private bool _mergeBusy;
+    private LocalDataSummary? _pendingMergeSummary;
+
+    // Lightbox state
+    private int? _lightboxIndex;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await PwaInstall.IsStandaloneOrNativeAppAsync())
+        {
+            Nav.NavigateTo("app", replace: true);
+            return;
+        }
+
+        _redirectedForSignIn = string.Equals(TryGetQueryParam(Nav.Uri, "signin"), "1", StringComparison.OrdinalIgnoreCase);
+        _returnUrl = WebAccessPolicy.SanitizeReturnUrl(TryGetQueryParam(Nav.Uri, "returnUrl"));
+
+        try
+        {
+            var profile = await ProfileRepo.GetOrCreateAsync();
+            _isDarkMode = profile.ThemeMode == ThemeMode.Dark;
+            _activeScheme = profile.ColorScheme;
+        }
+        catch { }
+
+        await Auth.InitializeAsync();
+        await Connectivity.StartWatchingAsync();
+        _checkingRedirect = false;
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        _isDarkMode = !_isDarkMode;
+        var mode = _isDarkMode ? ThemeMode.Dark : ThemeMode.Light;
+        try
+        {
+            await ThemeService.ApplyThemeAsync(mode, _activeScheme);
+            var profile = await ProfileRepo.GetOrCreateAsync();
+            profile.ThemeMode = mode;
+            await ProfileRepo.SaveAsync(profile);
+        }
+        catch { }
+    }
+
+    private async Task ScrollToSectionAsync(string elementId)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("pwaInstallBridge.scrollToElement", elementId);
+        }
+        catch { }
+    }
+
+    private async Task FocusAuthCardAsync()
+    {
+        _isSignUpTab = false;
+        _forgotMode = false;
+        _awaitingOtp = false;
+        await ScrollToSectionAsync("auth-card");
+    }
+
+    private async Task FocusSignUpAsync()
+    {
+        _isSignUpTab = true;
+        _forgotMode = false;
+        _awaitingOtp = false;
+        await ScrollToSectionAsync("auth-card");
+    }
+
+    private void SwitchAuthTab(bool signUp)
+    {
+        _isSignUpTab = signUp;
+        _authError = null;
+        _authInfo = null;
+    }
+
+    private void EnterForgotMode()
+    {
+        _forgotMode = true;
+        _resetCodeSent = false;
+        _otpCode = string.Empty;
+        _newPassword = string.Empty;
+        _confirmPassword = string.Empty;
+        _authError = null;
+        _authInfo = null;
+    }
+
+    private void ExitForgotMode()
+    {
+        _forgotMode = false;
+        _resetCodeSent = false;
+        _authError = null;
+        _authInfo = null;
+    }
+
+    private void CancelOtp()
+    {
+        _awaitingOtp = false;
+        _otpCode = string.Empty;
+        _authError = null;
+        _authInfo = null;
+    }
+
+    private async Task SubmitAuthAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+
+        var email = _email.Trim();
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+        {
+            _authError = "Please enter a valid email address.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_password) || _password.Length < 6)
+        {
+            _authError = "Password must be at least 6 characters.";
+            return;
+        }
+
+        if (_isSignUpTab && !string.Equals(_password, _confirmPassword, StringComparison.Ordinal))
+        {
+            _authError = "Passwords do not match.";
+            return;
+        }
+
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            if (_isSignUpTab)
+            {
+                var res = await Auth.SignUpAsync(email, _password);
+                if (!res.Succeeded)
+                {
+                    _authError = res.Message;
+                    return;
+                }
+
+                if (res.RequiresEmailConfirmation)
+                {
+                    _awaitingOtp = true;
+                    _otpCode = string.Empty;
+                    _authInfo = res.Message;
+                    return;
+                }
+
+                await CompletePostSignInAndEnterAsync();
+            }
+            else
+            {
+                var res = await Auth.SignInAsync(email, _password);
+                if (!res.Succeeded)
+                {
+                    _authError = res.Message;
+                    return;
+                }
+
+                await CompletePostSignInAndEnterAsync();
+            }
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private async Task VerifySignUpOtpAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+
+        if (string.IsNullOrWhiteSpace(_otpCode))
+        {
+            _authError = "Enter the 6-digit verification code from your email.";
+            return;
+        }
+
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            var res = await Auth.VerifyEmailOtpAsync(_email.Trim(), _otpCode.Trim());
+            if (!res.Succeeded)
+            {
+                _authError = res.Message;
+                return;
+            }
+
+            _awaitingOtp = false;
+            await CompletePostSignInAndEnterAsync();
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private async Task SendPasswordResetCodeAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+
+        var email = _email.Trim();
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+        {
+            _authError = "Please enter your account email address.";
+            return;
+        }
+
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            var res = await Auth.SendPasswordResetAsync(email);
+            if (!res.Succeeded)
+            {
+                _authError = res.Message;
+                return;
+            }
+
+            _resetCodeSent = true;
+            _authInfo = res.Message;
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private async Task CompletePasswordResetAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+
+        if (string.IsNullOrWhiteSpace(_otpCode))
+        {
+            _authError = "Enter the 6-digit reset code from your email.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_newPassword) || _newPassword.Length < 6)
+        {
+            _authError = "New password must be at least 6 characters.";
+            return;
+        }
+
+        if (!string.Equals(_newPassword, _confirmPassword, StringComparison.Ordinal))
+        {
+            _authError = "New passwords do not match.";
+            return;
+        }
+
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            var res = await Auth.VerifyRecoveryOtpAndResetPasswordAsync(_email.Trim(), _otpCode.Trim(), _newPassword);
+            if (!res.Succeeded)
+            {
+                _authError = res.Message;
+                return;
+            }
+
+            _forgotMode = false;
+            _resetCodeSent = false;
+            await CompletePostSignInAndEnterAsync();
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private async Task CompletePostSignInAndEnterAsync()
+    {
+        if (Auth.CurrentSession is not null)
+        {
+            var summary = await PersonalSync.InspectLocalDataForMergeAsync(Auth.CurrentSession.UserId);
+            if (summary.NeedsMergePrompt)
+            {
+                _pendingMergeSummary = summary;
+                _mergeModalOpen = true;
+                return;
+            }
+
+            await PersonalSync.SyncNowAsync();
+        }
+
+        await KeyValueStorage.RemoveAsync(WebAccessKeys.GuestOptInKey);
+        NavigateToApp();
+    }
+
+    private async Task MergeLocalAndCloudAsync()
+    {
+        _mergeBusy = true;
+        try
+        {
+            await PersonalSync.SyncNowAsync();
+            _mergeModalOpen = false;
+            _pendingMergeSummary = null;
+            await KeyValueStorage.RemoveAsync(WebAccessKeys.GuestOptInKey);
+            NavigateToApp();
+        }
+        finally
+        {
+            _mergeBusy = false;
+        }
+    }
+
+    private async Task UseCloudDataOnlyAsync()
+    {
+        _mergeBusy = true;
+        try
+        {
+            await PersonalSync.ReplaceLocalWithCloudAsync();
+            _mergeModalOpen = false;
+            _pendingMergeSummary = null;
+            await KeyValueStorage.RemoveAsync(WebAccessKeys.GuestOptInKey);
+            NavigateToApp();
+        }
+        finally
+        {
+            _mergeBusy = false;
+        }
+    }
+
+    private async Task CancelMergeAndSignOutAsync()
+    {
+        _mergeBusy = true;
+        try
+        {
+            await Auth.SignOutAsync();
+            _mergeModalOpen = false;
+            _pendingMergeSummary = null;
+            _authInfo = "Sign-in cancelled. Your local data remains untouched in this browser.";
+        }
+        finally
+        {
+            _mergeBusy = false;
+        }
+    }
+
+    private async Task ContinueAsGuestAsync()
+    {
+        await KeyValueStorage.SetAsync(WebAccessKeys.GuestOptInKey, "1");
+        NavigateToApp();
+    }
+
+    private Task OpenAppAsync()
+    {
+        NavigateToApp();
+        return Task.CompletedTask;
+    }
+
+    private async Task SignOutAsync()
+    {
+        _authError = null;
+        _authInfo = null;
+        _authBusy = true;
+        StateHasChanged();
+        try
+        {
+            await Auth.SignOutAsync();
+            await KeyValueStorage.RemoveAsync(WebAccessKeys.GuestOptInKey);
+            _authInfo = "You have been signed out.";
+        }
+        finally
+        {
+            _authBusy = false;
+        }
+    }
+
+    private void NavigateToApp()
+    {
+        var destination = string.IsNullOrWhiteSpace(_returnUrl) ? "app" : _returnUrl;
+        Nav.NavigateTo(destination);
+    }
+
+    private void OpenLightbox(int index) => _lightboxIndex = index;
+    private void CloseLightbox() => _lightboxIndex = null;
+
+    private void PrevLightbox()
+    {
+        if (_lightboxIndex is int i)
+            _lightboxIndex = (i - 1 + _screenshots.Length) % _screenshots.Length;
+    }
+
+    private void NextLightbox()
+    {
+        if (_lightboxIndex is int i)
+            _lightboxIndex = (i + 1) % _screenshots.Length;
+    }
+
+    private static string? TryGetQueryParam(string uri, string key)
+    {
+        var qIdx = uri.IndexOf('?');
+        if (qIdx < 0) return null;
+        var query = uri[(qIdx + 1)..];
+        var hashIdx = query.IndexOf('#');
+        if (hashIdx >= 0) query = query[..hashIdx];
+
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = pair.IndexOf('=');
+            if (eq <= 0) continue;
+            var k = Uri.UnescapeDataString(pair[..eq]);
+            if (string.Equals(k, key, StringComparison.OrdinalIgnoreCase))
+                return Uri.UnescapeDataString(pair[(eq + 1)..]);
+        }
+        return null;
+    }
+
+    private static string FormatLocalDataSummary(LocalDataSummary s)
+    {
+        var parts = new List<string>();
+        if (s.FoodLogCount > 0) parts.Add($"{s.FoodLogCount} diary log{(s.FoodLogCount == 1 ? "" : "s")}");
+        if (s.BodyMeasurementCount > 0) parts.Add($"{s.BodyMeasurementCount} body log{(s.BodyMeasurementCount == 1 ? "" : "s")}");
+        if (s.MealCount > 0) parts.Add($"{s.MealCount} saved meal{(s.MealCount == 1 ? "" : "s")}");
+        if (s.CustomFoodCount > 0) parts.Add($"{s.CustomFoodCount} custom food{(s.CustomFoodCount == 1 ? "" : "s")}");
+        if (s.HasCustomSettings) parts.Add("custom settings");
+        return parts.Count > 0 ? string.Join(", ", parts) : "local changes";
+    }
+}

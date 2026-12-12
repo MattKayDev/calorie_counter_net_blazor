@@ -406,6 +406,24 @@
                 return false;
             }
         },
+        isStandaloneOrTwa: function () {
+            try {
+                if (window.navigator.standalone === true) return true;
+                if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+                if (typeof document !== 'undefined' && document.referrer && document.referrer.startsWith('android-app://')) return true;
+                return false;
+            } catch {
+                return false;
+            }
+        },
+        scrollToElement: function (elementId) {
+            try {
+                const el = document.getElementById(elementId);
+                if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            } catch { }
+        },
         isIosSafariNonStandalone: function () {
             try {
                 if (!this.isIosDevice()) return false;
@@ -415,9 +433,7 @@
                 const isOtherIosBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua);
                 if (isOtherIosBrowser) return false;
 
-                const isStandalone = window.navigator.standalone === true
-                    || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-                return !isStandalone;
+                return !this.isStandaloneOrTwa();
             } catch {
                 return false;
             }

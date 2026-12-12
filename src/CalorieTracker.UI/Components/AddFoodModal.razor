@@ -227,7 +227,7 @@
                                                 <div class="ct-entry-name">@item.Name</div>
                                                 <div class="ct-entry-meta">
                                                     @(string.IsNullOrWhiteSpace(item.Brand) ? (item.Source == FoodSource.Custom ? "Custom food" : "Cached") : item.Brand)
-                                                    • @item.CaloriesPer100G.ToString("0") kcal / 100@item.UnitLabel
+                                                    • @item.CaloriesPer100G.ToString("0") kcal / 100@(item.UnitLabel)
                                                 </div>
                                             </div>
                                         </div>
@@ -255,7 +255,7 @@
                                         <div>
                                             <div class="ct-entry-name">@meal.Name</div>
                                             <div class="ct-entry-meta">
-                                                @meal.Ingredients.Count ingredients • @perSrv.CaloriesKcal.ToString("0") kcal / serving
+                                                @meal.Ingredients.Count @(meal.Ingredients.Count == 1 ? "ingredient" : "ingredients") • @perSrv.CaloriesKcal.ToString("0") kcal / serving
                                             </div>
                                         </div>
                                         <button class="ct-btn ct-btn-primary ct-btn-sm" @onclick="() => LogMealAsync(meal)">
@@ -368,10 +368,7 @@
             _statusMessage = null;
             _searchQuery = InitialSearchQuery?.Trim() ?? string.Empty;
             _isLookingUpBarcode = false;
-            if (!string.IsNullOrWhiteSpace(_searchQuery))
-            {
-                _tab = 0;
-            }
+            _tab = 0;
             _isSearching = true;
             _loadingText = string.IsNullOrWhiteSpace(_searchQuery) ? "Loading local foods..." : "Searching foods...";
             try

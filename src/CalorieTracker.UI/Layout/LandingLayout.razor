@@ -1,0 +1,24 @@
+@inherits LayoutComponentBase
+@inject IUserProfileRepository ProfileRepo
+@inject IThemeService ThemeService
+@inject AppLayoutState LayoutState
+
+<div class="ct-landing-root" data-motion="@(LayoutState.ReduceMotion ? "reduce" : "normal")">
+    @Body
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var profile = await ProfileRepo.GetOrCreateAsync();
+            LayoutState.ApplyFromProfile(profile);
+            await ThemeService.ApplyThemeAsync(profile.ThemeMode, profile.ColorScheme);
+        }
+        catch
+        {
+            // Keep default Light + Royal Blue if local DB is still booting
+        }
+    }
+}

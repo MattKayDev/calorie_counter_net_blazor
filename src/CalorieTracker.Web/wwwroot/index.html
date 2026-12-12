@@ -3,7 +3,13 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Free, local-first calorie, macro, and body-metrics tracker with offline SQLite storage, free barcode scanning, and optional cross-device cloud sync." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Calorie Tracker — Free, Private &amp; Offline Calorie Diary" />
+    <meta property="og:description" content="Log meals in seconds with a free barcode scanner, track weight and macros offline with local SQLite, and optionally sync across your devices." />
+    <meta property="og:image" content="icon-512.png" />
+    <meta name="twitter:card" content="summary" />
     <meta name="theme-color" content="#2563eb" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,7 +20,6 @@
     <link rel="stylesheet" href="css/app.css" />
     <link rel="stylesheet" href="_content/CalorieTracker.UI/css/calorie-tracker.css" />
     <link rel="icon" type="image/png" href="favicon.png" />
-    <link href="CalorieTracker.Web.styles.css" rel="stylesheet" />
     <link href="manifest.webmanifest" rel="manifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
     <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
@@ -69,7 +74,8 @@
 
             if ('serviceWorker' in navigator) {
                 try {
-                    const reg = await navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });
+                    const swUrl = new URL('service-worker.js', document.baseURI).href;
+                    const reg = await navigator.serviceWorker.register(swUrl, { scope: document.baseURI, updateViaCache: 'none' });
 
                     // Only auto-pull updates before boot for returning visits that already had an older SW controlling the page.
                     // Brand-new visits already fetch the latest files directly from the network.

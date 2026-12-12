@@ -13,7 +13,8 @@ This guide walks through publishing the live Blazor WebAssembly PWA to **Google 
    - **Site URL:** `https://<your-domain>/`
    - **Redirect URLs:** `https://<your-domain>/**`
 3. Verify these URLs load cleanly in a browser:
-   - `https://<your-domain>/`
+   - `https://<your-domain>/` *(public landing & sign-in web page)*
+   - `https://<your-domain>/app` *(the TWA & installed PWA `start_url` — opens straight into the diary with local Guest Mode)*
    - `https://<your-domain>/manifest.webmanifest`
    - `https://<your-domain>/privacy.html`
    - `https://<your-domain>/delete-account.html`

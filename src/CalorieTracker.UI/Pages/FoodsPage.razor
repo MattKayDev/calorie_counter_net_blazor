@@ -1,3 +1,4 @@
+@page "/app/foods"
 @page "/foods"
 @inject IFoodItemRepository FoodRepo
 @inject IFoodLookupService FoodLookup
@@ -16,7 +17,7 @@
         <div class="ct-topbar-left">
             @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.TopLeft)
             {
-                <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+                <a class="ct-cog-btn" href="app/settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
             }
             <div class="ct-brand">Foods &amp; Meals</div>
         </div>
@@ -31,7 +32,7 @@
             </button>
             @if (LayoutState.SettingsButtonPlacement == NavButtonPlacement.TopRight)
             {
-                <a class="ct-cog-btn" href="settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
+                <a class="ct-cog-btn" href="app/settings" title="Settings" aria-label="Settings"><AppIcon Name="@AppIcons.Settings" Size="20" /></a>
             }
         </div>
     </div>
@@ -167,7 +168,7 @@
                                 <div>
                                     <div style="font-weight:700;">@meal.Name</div>
                                     <div class="ct-muted">
-                                        @perSrv.CaloriesKcal.ToString("0") kcal / serving • @meal.DefaultServings.ToString("0.#") serving(s) • @meal.Ingredients.Count ingredients
+                                        @perSrv.CaloriesKcal.ToString("0") kcal / serving • @meal.DefaultServings.ToString("0.#") serving(s) • @meal.Ingredients.Count @(meal.Ingredients.Count == 1 ? "ingredient" : "ingredients")
                                     </div>
                                     <div class="ct-entry-meta" style="margin-top:4px;">
                                         P @perSrv.ProteinG.ToString("0.#")g • C @perSrv.CarbsG.ToString("0.#")g • F @perSrv.FatG.ToString("0.#")g • Salt @perSrv.SaltG.ToString("0.##")g
@@ -327,7 +328,7 @@
                         <option value="">-- Choose a food --</option>
                         @foreach (var f in _allLocalFoods)
                         {
-                            <option value="@f.Id">@f.Name (@f.CaloriesPer100G.ToString("0") kcal/100@f.UnitLabel)</option>
+                            <option value="@f.Id">@f.Name (@f.CaloriesPer100G.ToString("0") kcal/100@(f.UnitLabel))</option>
                         }
                     </select>
                     <input class="ct-input" style="width:92px;" type="number" min="1" @bind="_ingredientGrams" placeholder="g" />
@@ -428,7 +429,7 @@
                         {
                             <div class="ct-entry-meta">
                                 @(string.IsNullOrWhiteSpace(pf.Brand) ? "Custom food" : pf.Brand)
-                                • @pf.CaloriesPer100G.ToString("0") kcal / 100@pf.UnitLabel
+                                • @pf.CaloriesPer100G.ToString("0") kcal / 100@(pf.UnitLabel)
                                 • P @pf.ProteinPer100G.ToString("0.#")g • C @pf.CarbsPer100G.ToString("0.#")g • F @pf.FatPer100G.ToString("0.#")g
                             </div>
                         }
@@ -436,7 +437,7 @@
                         {
                             var perSrv = pm.PerServingNutrients;
                             <div class="ct-entry-meta">
-                                @perSrv.CaloriesKcal.ToString("0") kcal / serving • @pm.DefaultServings.ToString("0.#") serving(s) • @pm.Ingredients.Count ingredients
+                                @perSrv.CaloriesKcal.ToString("0") kcal / serving • @pm.DefaultServings.ToString("0.#") serving(s) • @pm.Ingredients.Count @(pm.Ingredients.Count == 1 ? "ingredient" : "ingredients")
                             </div>
                         }
                     </div>
@@ -522,7 +523,7 @@
     private async Task CopyGeneratedShareLinkAsync()
     {
         var baseUri = Nav.BaseUri.TrimEnd('/');
-        var link = $"{baseUri}/foods?import={Uri.EscapeDataString(_generatedShareCode)}";
+        var link = $"{baseUri}/app/foods?import={Uri.EscapeDataString(_generatedShareCode)}";
         if (await Clipboard.CopyTextAsync(link))
             _copiedShareLink = true;
     }
@@ -570,7 +571,7 @@
                     </div>
                     <div class="ct-entry-meta">
                         @(string.IsNullOrWhiteSpace(f.Brand) ? "No brand" : f.Brand)
-                        • @f.CaloriesPer100G.ToString("0") kcal / 100@f.UnitLabel
+                        • @f.CaloriesPer100G.ToString("0") kcal / 100@(f.UnitLabel)
                         • P @f.ProteinPer100G.ToString("0.#")g • C @f.CarbsPer100G.ToString("0.#")g • F @f.FatPer100G.ToString("0.#")g
                     </div>
                 </div>
