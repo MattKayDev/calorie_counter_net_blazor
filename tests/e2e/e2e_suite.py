@@ -168,7 +168,7 @@ class SingleIterationRunner:
         # 0. Verify /app access guard redirects unauthenticated browser visits to /?signin=1
         page.goto(f"{self.base_url}/app", wait_until="networkidle", timeout=60000)
         page.wait_for_selector("text=Track calories effortlessly", timeout=25000)
-        redirected_ok = "signin=1" in page.url and "Sign in to open the Calorie Tracker web app" in page.inner_text("body")
+        redirected_ok = "signin=1" in page.url and "Sign in to open the SimpleCal web app" in page.inner_text("body")
         self.record("Landing", "Unauthenticated /app redirects to /?signin=1 with banner", redirected_ok, f"url={page.url}")
         self.record("Load", "Initial Blazor WASM load", True, f"{time.time() - t0:.2f}s")
 
@@ -217,7 +217,7 @@ class SingleIterationRunner:
 
             # Click Continue as Guest (Local Only) -> enters /app
             page.locator("button:has-text('Continue as Guest (Local Only)')").click()
-            page.wait_for_selector("text=Welcome to Calorie Tracker", timeout=20000)
+            page.wait_for_selector("text=Welcome to SimpleCal", timeout=20000)
             self.record("Landing", "Continue as Guest enters /app cleanly", "/app" in page.url)
         except Exception as e:
             self.record("Landing", "Landing page verification & Guest entry", False, str(e))
@@ -231,7 +231,7 @@ class SingleIterationRunner:
             page.wait_for_timeout(300)
             page.locator("button:has-text('Start Tracking as Guest')").first.click()
             page.wait_for_timeout(500)
-            closed = not page.locator("text=Welcome to Calorie Tracker").is_visible()
+            closed = not page.locator("text=Welcome to SimpleCal").is_visible()
             self.record("Onboarding", "3-step onboarding completes cleanly", closed)
         except Exception as e:
             self.record("Onboarding", "3-step onboarding completes cleanly", False, str(e))
@@ -545,7 +545,7 @@ class SingleIterationRunner:
         self.record(
             "Persistence (Run 2)",
             "Onboarding dismissed + Water + Diary + Saved Meal persisted",
-            "Welcome to Calorie Tracker" not in body and "500 / 2000 ml" in body and "Test Power Meal" in body and "Yesterday Salad" in body,
+            "Welcome to SimpleCal" not in body and "500 / 2000 ml" in body and "Test Power Meal" in body and "Yesterday Salad" in body,
         )
 
         try:

@@ -135,7 +135,7 @@ public sealed class ReminderNotificationService
         if (!string.Equals(permission, "granted", StringComparison.OrdinalIgnoreCase)
             && !string.Equals(cap.Permission, "granted", StringComparison.OrdinalIgnoreCase))
         {
-            return new ReminderActionResult(false, "Notification permission was not granted. Enable notifications for Calorie Tracker in your browser or device Settings.");
+            return new ReminderActionResult(false, "Notification permission was not granted. Enable notifications for SimpleCal in your browser or device Settings.");
         }
 
         var tz = await _bridge.GetLocalTimezoneAsync();
@@ -158,7 +158,7 @@ public sealed class ReminderNotificationService
     {
         var cap = await _bridge.GetCapabilityAsync();
         if (cap.RequiresIosHomeScreen)
-            return new ReminderActionResult(false, "Add Calorie Tracker to your iPhone Home Screen first to test iOS PWA notifications.");
+            return new ReminderActionResult(false, "Add SimpleCal to your iPhone Home Screen first to test iOS PWA notifications.");
         if (!cap.IsSupported)
             return new ReminderActionResult(false, "Notifications are not supported in this browser.");
 
@@ -170,7 +170,7 @@ public sealed class ReminderNotificationService
         }
 
         var sent = await _bridge.ShowNotificationAsync(
-            "Calorie Tracker Reminder",
+            "SimpleCal Reminder",
             "Notifications are working! We'll remind you to log your daily meals.");
         return sent
             ? new ReminderActionResult(true, "Test notification sent!")
@@ -209,7 +209,7 @@ public sealed class ReminderNotificationService
 
             if (await _bridge.ShowNotificationAsync(
                 "Don't forget to log today's meals",
-                "Tap to open your Calorie Tracker diary and keep your streak going."))
+                "Tap to open your SimpleCal diary and keep your streak going."))
             {
                 await _storage.SetAsync(LastRemindedDateKey, todayStr, ct);
             }

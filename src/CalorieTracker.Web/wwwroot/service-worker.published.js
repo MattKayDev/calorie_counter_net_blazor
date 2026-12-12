@@ -66,7 +66,7 @@ async function onFetch(event) {
 }
 
 self.addEventListener('push', event => {
-    let title = 'Calorie Tracker';
+    let title = 'SimpleCal';
     let body = "Don't forget to log today's meals!";
     try {
         if (event.data) {

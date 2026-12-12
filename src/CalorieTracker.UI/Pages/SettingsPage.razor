@@ -1517,7 +1517,7 @@
             @if (_reminderCap?.RequiresIosHomeScreen == true)
             {
                 <div class="ct-alert ct-alert-info" style="margin-bottom:12px;">
-                    <strong>iPhone / iPad Tip:</strong> iOS Safari supports Web Push notifications for Home Screen PWAs (iOS 16.4+). Tap <strong>Share → Add to Home Screen</strong>, open Calorie Tracker from your Home Screen, and enable reminders here.
+                    <strong>iPhone / iPad Tip:</strong> iOS Safari supports Web Push notifications for Home Screen PWAs (iOS 16.4+). Tap <strong>Share → Add to Home Screen</strong>, open SimpleCal from your Home Screen, and enable reminders here.
                 </div>
             }
             else if (_reminderCap is not null && !_reminderCap.IsSupported)
@@ -1594,7 +1594,7 @@
 
                     <div>
                         <strong>1. Local-First by Default</strong><br />
-                        Calorie Tracker stores your diary, body measurements, goals, and food library privately on your device in local SQLite databases. You can use the app in Guest Mode forever without creating an account.
+                        SimpleCal (by MKD) stores your diary, body measurements, goals, and food library privately on your device in local SQLite databases. You can use the app in Guest Mode forever without creating an account.
                     </div>
                     <div>
                         <strong>2. Optional Cloud Account &amp; Sync</strong><br />
@@ -1622,7 +1622,7 @@
 
                     <div>
                         <strong>1. Informational &amp; Wellness Use Only</strong><br />
-                        Calorie Tracker provides calorie, macro, BMI, body fat, and goal estimates for general informational and personal wellness purposes only. It is not medical, nutritional, or clinical advice. Consult a qualified healthcare professional before making significant changes to your diet or exercise routine.
+                        SimpleCal provides calorie, macro, BMI, body fat, and goal estimates for general informational and personal wellness purposes only. It is not medical, nutritional, or clinical advice. Consult a qualified healthcare professional before making significant changes to your diet or exercise routine.
                     </div>
                     <div>
                         <strong>2. Accuracy of Food Data</strong><br />
@@ -2352,7 +2352,7 @@
     private async Task ExportDiaryCsvAsync()
     {
         var bytes = await CsvExport.ExportDiaryCsvAsync();
-        var fileName = $"calorie-tracker-diary-{DateTime.Today:yyyy-MM-dd}.csv";
+        var fileName = $"simplecal-diary-{DateTime.Today:yyyy-MM-dd}.csv";
         await FileDownload.DownloadBytesAsync(fileName, "text/csv;charset=utf-8", bytes);
         _status = $"Exported {fileName}.";
     }
@@ -2360,7 +2360,7 @@
     private async Task ExportBodyCsvAsync()
     {
         var bytes = await CsvExport.ExportBodyMetricsCsvAsync();
-        var fileName = $"calorie-tracker-body-{DateTime.Today:yyyy-MM-dd}.csv";
+        var fileName = $"simplecal-body-{DateTime.Today:yyyy-MM-dd}.csv";
         await FileDownload.DownloadBytesAsync(fileName, "text/csv;charset=utf-8", bytes);
         _status = $"Exported {fileName}.";
     }

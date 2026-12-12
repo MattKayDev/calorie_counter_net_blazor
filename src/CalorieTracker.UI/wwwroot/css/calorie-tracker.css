@@ -1780,6 +1780,19 @@ body:has(.ct-landing-root),
     flex-shrink: 0;
 }
 
+.ct-landing-brand-stack {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.ct-landing-brand-by {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--ct-text-muted);
+    letter-spacing: 0;
+}
+
 .ct-landing-brand-icon {
     width: 36px;
     height: 36px;

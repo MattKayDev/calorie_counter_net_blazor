@@ -23,8 +23,11 @@ else
         <header class="ct-landing-header">
             <div class="ct-landing-container ct-landing-nav-inner">
                 <a class="ct-landing-brand" href="@Nav.BaseUri">
-                    <img src="icon-512.png" alt="Calorie Tracker app icon" class="ct-landing-brand-icon" width="36" height="36" />
-                    <span class="ct-landing-brand-name">Calorie Tracker</span>
+                    <img src="icon-512.png" alt="SimpleCal app icon" class="ct-landing-brand-icon" width="36" height="36" />
+                    <span class="ct-landing-brand-stack">
+                        <span class="ct-landing-brand-name">SimpleCal</span>
+                        <span class="ct-landing-brand-by">by MKD</span>
+                    </span>
                 </a>
 
                 <nav class="ct-landing-nav-links" aria-label="Landing navigation">
@@ -66,7 +69,7 @@ else
                 <div class="ct-landing-hero-copy">
                     <div class="ct-landing-eyebrow">
                         <span class="ct-landing-eyebrow-dot" aria-hidden="true"></span>
-                        <span>Free • Local-First Privacy • No Ads</span>
+                        <span>Calorie Counter &amp; Nutrition Tracker by MKD</span>
                     </div>
 
                     <h1 class="ct-landing-h1">
@@ -74,7 +77,7 @@ else
                     </h1>
 
                     <p class="ct-landing-lead">
-                        Log meals in seconds with a free barcode scanner, see live calorie and macro rings, and keep your diary private with offline SQLite storage — plus optional free cloud sync across your devices.
+                        <strong>SimpleCal</strong> lets you log meals in seconds with a free barcode scanner, see live calorie and macro rings, and keep your nutrition diary private with offline SQLite storage — plus optional free cloud sync across your devices.
                     </p>
 
                     <ul class="ct-landing-highlights">
@@ -114,7 +117,7 @@ else
                         @if (_redirectedForSignIn && !Auth.IsAuthenticated)
                         {
                             <div class="ct-alert ct-alert-info" style="margin-bottom:14px;">
-                                Sign in to open the Calorie Tracker web app, or continue locally in this browser as a guest.
+                                Sign in to open the SimpleCal web app, or continue locally in this browser as a guest.
                             </div>
                         }
 
@@ -490,7 +493,7 @@ else
                     <div class="ct-landing-platform-card">
                         <div class="ct-landing-platform-badge">iPhone &amp; iPad</div>
                         <h3>Safari Home Screen App</h3>
-                        <p>Open Calorie Tracker in Safari, tap <strong>Share → Add to Home Screen</strong>, and launch it full-screen just like a native iOS app with offline SQLite and barcode scanning.</p>
+                        <p>Open SimpleCal in Safari, tap <strong>Share → Add to Home Screen</strong>, and launch it full-screen just like a native iOS app with offline SQLite and barcode scanning.</p>
                     </div>
 
                     <div class="ct-landing-platform-card">
@@ -530,9 +533,8 @@ else
             <div class="ct-landing-container ct-landing-footer-inner">
                 <div class="ct-landing-footer-brand">
                     <img src="icon-512.png" alt="" width="24" height="24" style="border-radius:6px;" />
-                    <span>Calorie Tracker</span>
-                    <span class="ct-muted">•</span>
-                    <span class="ct-muted">@AppInfo.DisplayVersion</span>
+                    <span>SimpleCal</span>
+                    <span class="ct-muted">by MKD • @AppInfo.DisplayVersion</span>
                 </div>
 
                 <div class="ct-landing-footer-links">
@@ -614,16 +616,16 @@ else
     [
         new("screenshots/diary.png", "Daily Diary", "Calorie Ring & Meal Tracking",
             "See remaining calories, macro targets, water intake, and quick meal logging at a glance.",
-            "Calorie Tracker daily diary screen showing calorie ring, macro progress, water tracker, and meal slots"),
+            "SimpleCal daily diary screen showing calorie ring, macro progress, water tracker, and meal slots"),
         new("screenshots/progress.png", "Analytics", "Weight, BMI & Goal Forecast",
             "Track weight and body measurements over 7D, 1M, 3M, 1Y, or All-Time with automatic goal date projections.",
-            "Calorie Tracker body and progress analytics screen showing weight trend chart and goal forecast"),
+            "SimpleCal body and progress analytics screen showing weight trend chart and goal forecast"),
         new("screenshots/appearance-dark.png", "Personalization", "Dark Mode & Seasonal Themes",
             "Choose from light or dark mode, 8 full-app color accents, seasonal palettes, and accessible layout options.",
-            "Calorie Tracker dark mode and appearance customization screen"),
+            "SimpleCal dark mode and appearance customization screen"),
         new("screenshots/settings.png", "Controls & Sync", "Cloud Sync, Sharing & Backups",
             "Manage your account, share read-only diaries, set reminders, and export CSV or SQLite backups anytime.",
-            "Calorie Tracker settings menu showing Account, Profile, Appearance, Food Library, Updates, and Report a Problem")
+            "SimpleCal settings menu showing Account, Profile, Appearance, Food Library, Updates, and Report a Problem")
     ];
 
     private bool _checkingRedirect = true;

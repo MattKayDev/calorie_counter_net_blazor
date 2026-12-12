@@ -1,6 +1,6 @@
-# Google Play Release Guide (Trusted Web Activity / TWA)
+# Google Play Release Guide — SimpleCal by MKD (Trusted Web Activity / TWA)
 
-This guide walks through publishing the live Blazor WebAssembly PWA to **Google Play** as a **Trusted Web Activity (TWA)**, while preserving a seamless in-place upgrade path to **.NET MAUI Blazor Hybrid** later.
+This guide walks through publishing the live **SimpleCal - Calorie Counter & Nutrition Tracker by MKD** Blazor WebAssembly PWA to **Google Play** as a **Trusted Web Activity (TWA)**, while preserving a seamless in-place upgrade path to **.NET MAUI Blazor Hybrid** later.
 
 ---
 
@@ -28,7 +28,7 @@ This guide walks through publishing the live Blazor WebAssembly PWA to **Google 
 1. Go to [pwabuilder.com](https://www.pwabuilder.com/) and enter `https://<your-domain>/`.
 2. Verify the manifest & service worker checks pass.
 3. Click **Package for Stores → Android → Generate Package**.
-4. Choose a **permanent Package ID** (e.g., `com.<yourbrand>.<appname>`) — **save this ID and your signing keystore safely**, because reusing the same Package ID + signing key lets you replace the TWA with `.NET MAUI Blazor Hybrid` later as a normal Play Store update without losing users or ratings.
+4. Choose a **permanent Package ID** (e.g., `com.mkd.simplecal`) — **save this ID and your signing keystore safely**, because reusing the same Package ID + signing key lets you replace the TWA with `.NET MAUI Blazor Hybrid` later as a normal Play Store update without losing users or ratings.
 5. Download the generated `.aab` and `assetlinks.json`.
 
 ### Option B: Bubblewrap CLI

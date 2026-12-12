@@ -1,8 +1,8 @@
 {
   "id": "./app",
-  "name": "Calorie Tracker",
-  "short_name": "Calories",
-  "description": "Free, local-first calorie, nutrient, and body-metrics tracker with offline SQLite storage, barcode scanning, and optional cross-device sync.",
+  "name": "SimpleCal - Calorie Counter & Nutrition Tracker",
+  "short_name": "SimpleCal",
+  "description": "SimpleCal by MKD — free, local-first calorie counter, macro and nutrition tracker with offline SQLite storage, barcode scanning, and optional cloud sync.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./app",
