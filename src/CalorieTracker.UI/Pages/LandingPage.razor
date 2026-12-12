@@ -22,13 +22,17 @@ else
         <!-- Sticky Top Bar -->
         <header class="ct-landing-header">
             <div class="ct-landing-container ct-landing-nav-inner">
-                <a class="ct-landing-brand" href="@Nav.BaseUri">
-                    <img src="icon-512.png" alt="SimpleCal app icon" class="ct-landing-brand-icon" width="36" height="36" />
-                    <span class="ct-landing-brand-stack">
+                <div class="ct-landing-brand-wrap">
+                    <a class="ct-landing-brand" href="@Nav.BaseUri">
+                        <img src="icon-512.png" alt="SimpleCal app icon" class="ct-landing-brand-icon" width="36" height="36" />
                         <span class="ct-landing-brand-name">SimpleCal</span>
-                        <span class="ct-landing-brand-by">by MKD</span>
-                    </span>
-                </a>
+                    </a>
+                    <a class="ct-landing-brand-by"
+                       href="https://mattkaydev.com"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       title="Visit MattKayDev.com">by MKD</a>
+                </div>
 
                 <nav class="ct-landing-nav-links" aria-label="Landing navigation">
                     <button type="button" class="ct-landing-nav-link" @onclick='() => ScrollToSectionAsync("screenshots")'>Screenshots</button>
@@ -534,12 +538,15 @@ else
                 <div class="ct-landing-footer-brand">
                     <img src="icon-512.png" alt="" width="24" height="24" style="border-radius:6px;" />
                     <span>SimpleCal</span>
-                    <span class="ct-muted">by MKD • @AppInfo.DisplayVersion</span>
+                    <span class="ct-muted">by</span>
+                    <a href="https://mattkaydev.com" target="_blank" rel="noopener noreferrer" class="ct-landing-footer-dev">MattKayDev.com</a>
+                    <span class="ct-muted">• @AppInfo.DisplayVersion</span>
                 </div>
 
                 <div class="ct-landing-footer-links">
                     <a href="privacy.html">Privacy Policy</a>
                     <a href="delete-account.html">Delete Account</a>
+                    <a href="https://mattkaydev.com" target="_blank" rel="noopener noreferrer">Developer</a>
                     <button type="button" class="ct-landing-footer-btn" @onclick='() => ScrollToSectionAsync("auth-card")'>Sign In</button>
                 </div>
             </div>
