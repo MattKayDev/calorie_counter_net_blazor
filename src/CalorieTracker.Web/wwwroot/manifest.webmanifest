@@ -1,11 +1,11 @@
 {
-  "id": "./app",
+  "id": "./app/",
   "name": "SimpleCal - Calorie Counter & Nutrition Tracker",
   "short_name": "SimpleCal",
   "description": "SimpleCal by MKD — free, local-first calorie counter, macro and nutrition tracker with offline SQLite storage, barcode scanning, and optional cloud sync.",
   "lang": "en",
   "dir": "ltr",
-  "start_url": "./app",
+  "start_url": "./app/",
   "scope": "./",
   "display": "standalone",
   "display_override": [
@@ -52,7 +52,7 @@
       "name": "Today's Diary",
       "short_name": "Diary",
       "description": "Open today's calorie and macro diary",
-      "url": "./app",
+      "url": "./app/",
       "icons": [
         {
           "src": "icon-192.png",
