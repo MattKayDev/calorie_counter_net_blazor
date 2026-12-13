@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
           },
         },
         JSON.stringify({
-          title: "SimpleCal",
+          title: "Velocal",
           body: "Don't forget to log today's meals!",
         }),
       );

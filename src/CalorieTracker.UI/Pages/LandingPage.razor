@@ -24,8 +24,8 @@ else
             <div class="ct-landing-container ct-landing-nav-inner">
                 <div class="ct-landing-brand-wrap">
                     <a class="ct-landing-brand" href="@Nav.BaseUri">
-                        <img src="icon-512.png" alt="SimpleCal app icon" class="ct-landing-brand-icon" width="36" height="36" />
-                        <span class="ct-landing-brand-name">SimpleCal</span>
+                        <img src="icon-512.png" alt="Velocal app icon" class="ct-landing-brand-icon" width="36" height="36" />
+                        <span class="ct-landing-brand-name">Velocal</span>
                     </a>
                     <a class="ct-landing-brand-by"
                        href="https://mattkaydev.com"
@@ -73,15 +73,15 @@ else
                 <div class="ct-landing-hero-copy">
                     <div class="ct-landing-eyebrow">
                         <span class="ct-landing-eyebrow-dot" aria-hidden="true"></span>
-                        <span>Calorie Counter &amp; Nutrition Tracker by MKD</span>
+                        <span>Fast Calorie Counter &amp; Nutrition Tracker by MKD</span>
                     </div>
 
                     <h1 class="ct-landing-h1">
-                        Track calories effortlessly, on your own terms.
+                        Log meals in seconds — zero ads, zero bloat.
                     </h1>
 
                     <p class="ct-landing-lead">
-                        <strong>SimpleCal</strong> lets you log meals in seconds with a free barcode scanner, see live calorie and macro rings, and keep your nutrition diary private with offline SQLite storage — plus optional free cloud sync across your devices.
+                        <strong>Velocal</strong> replaces slow, cluttered calorie apps with instant 2-tap logging, a free barcode scanner, live calorie and macro rings, and private offline SQLite storage — plus optional free cloud sync across your devices.
                     </p>
 
                     <ul class="ct-landing-highlights">
@@ -101,15 +101,15 @@ else
 
                     <div class="ct-landing-stats-row">
                         <div class="ct-landing-stat-pill">
-                            <strong>0 Ads</strong>
+                            <strong>2-Tap Logging</strong>
+                            <span>Built for daily speed</span>
+                        </div>
+                        <div class="ct-landing-stat-pill">
+                            <strong>0 Ads • 0 Bloat</strong>
                             <span>No clutter or popups</span>
                         </div>
                         <div class="ct-landing-stat-pill">
                             <strong>Offline Ready</strong>
-                            <span>Split local SQLite</span>
-                        </div>
-                        <div class="ct-landing-stat-pill">
-                            <strong>Every Screen</strong>
                             <span>Web • iPhone • Android</span>
                         </div>
                     </div>
@@ -121,7 +121,7 @@ else
                         @if (_redirectedForSignIn && !Auth.IsAuthenticated)
                         {
                             <div class="ct-alert ct-alert-info" style="margin-bottom:14px;">
-                                Sign in to open the SimpleCal web app, or continue locally in this browser as a guest.
+                                Sign in to open the Velocal web app, or continue locally in this browser as a guest.
                             </div>
                         }
 
@@ -497,7 +497,7 @@ else
                     <div class="ct-landing-platform-card">
                         <div class="ct-landing-platform-badge">iPhone &amp; iPad</div>
                         <h3>Safari Home Screen App</h3>
-                        <p>Open SimpleCal in Safari, tap <strong>Share → Add to Home Screen</strong>, and launch it full-screen just like a native iOS app with offline SQLite and barcode scanning.</p>
+                        <p>Open Velocal in Safari, tap <strong>Share → Add to Home Screen</strong>, and launch it full-screen just like a native iOS app with offline SQLite and barcode scanning.</p>
                     </div>
 
                     <div class="ct-landing-platform-card">
@@ -537,7 +537,7 @@ else
             <div class="ct-landing-container ct-landing-footer-inner">
                 <div class="ct-landing-footer-brand">
                     <img src="icon-512.png" alt="" width="24" height="24" style="border-radius:6px;" />
-                    <span>SimpleCal</span>
+                    <span>Velocal</span>
                     <span class="ct-muted">by</span>
                     <a href="https://mattkaydev.com" target="_blank" rel="noopener noreferrer" class="ct-landing-footer-dev">MattKayDev.com</a>
                     <span class="ct-muted">• @AppInfo.DisplayVersion</span>
@@ -623,16 +623,16 @@ else
     [
         new("screenshots/diary.png", "Daily Diary", "Calorie Ring & Meal Tracking",
             "See remaining calories, macro targets, water intake, and quick meal logging at a glance.",
-            "SimpleCal daily diary screen showing calorie ring, macro progress, water tracker, and meal slots"),
+            "Velocal daily diary screen showing calorie ring, macro progress, water tracker, and meal slots"),
         new("screenshots/progress.png", "Analytics", "Weight, BMI & Goal Forecast",
             "Track weight and body measurements over 7D, 1M, 3M, 1Y, or All-Time with automatic goal date projections.",
-            "SimpleCal body and progress analytics screen showing weight trend chart and goal forecast"),
+            "Velocal body and progress analytics screen showing weight trend chart and goal forecast"),
         new("screenshots/appearance-dark.png", "Personalization", "Dark Mode & Seasonal Themes",
             "Choose from light or dark mode, 8 full-app color accents, seasonal palettes, and accessible layout options.",
-            "SimpleCal dark mode and appearance customization screen"),
+            "Velocal dark mode and appearance customization screen"),
         new("screenshots/settings.png", "Controls & Sync", "Cloud Sync, Sharing & Backups",
             "Manage your account, share read-only diaries, set reminders, and export CSV or SQLite backups anytime.",
-            "SimpleCal settings menu showing Account, Profile, Appearance, Food Library, Updates, and Report a Problem")
+            "Velocal settings menu showing Account, Profile, Appearance, Food Library, Updates, and Report a Problem")
     ];
 
     private bool _checkingRedirect = true;

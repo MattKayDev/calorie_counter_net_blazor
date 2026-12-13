@@ -34,7 +34,7 @@ jobs:
 
       - name: Add CNAME, .nojekyll, /app entry, and SPA 404 fallback
         run: |
-          echo "simplecal.mattkaydev.com" > release/wwwroot/CNAME
+          echo "velocal.mattkaydev.com" > release/wwwroot/CNAME
           touch release/wwwroot/.nojekyll
           cp release/wwwroot/index.html release/wwwroot/404.html
           mkdir -p release/wwwroot/app
