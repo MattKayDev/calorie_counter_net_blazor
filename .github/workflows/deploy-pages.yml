@@ -29,15 +29,12 @@ jobs:
       - name: Run tests
         run: dotnet test --configuration Release
 
-      - name: Set GitHub Pages base href before publish
-        run: |
-          sed -i 's|<base href="/" />|<base href="/calorie_counter_net_blazor/" />|g' src/CalorieTracker.Web/wwwroot/index.html
-
       - name: Publish Blazor WebAssembly PWA
         run: dotnet publish src/CalorieTracker.Web -c Release -o release
 
-      - name: Add .nojekyll, /app entry, and SPA 404 fallback
+      - name: Add CNAME, .nojekyll, /app entry, and SPA 404 fallback
         run: |
+          echo "simplecal.mattkaydev.com" > release/wwwroot/CNAME
           touch release/wwwroot/.nojekyll
           cp release/wwwroot/index.html release/wwwroot/404.html
           mkdir -p release/wwwroot/app
