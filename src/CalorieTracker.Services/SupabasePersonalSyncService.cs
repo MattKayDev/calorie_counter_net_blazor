@@ -119,6 +119,8 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
             return new SyncResult(false, 0, 0, "Cloud sync is not configured.");
         if (!_auth.IsAuthenticated || _auth.CurrentSession is null)
             return new SyncResult(false, 0, 0, "Sign in to restore cloud data.");
+        if (!ProFeatureGate.HasAccess(_auth.CurrentTier, ProFeature.CloudSync))
+            return new SyncResult(false, 0, 0, "Cross-device cloud sync is included with Velocal Pro.");
         if (_backupService is null)
             return new SyncResult(false, 0, 0, "Local reset service is unavailable.");
 
@@ -128,7 +130,7 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
 
     public void RequestBackgroundSync()
     {
-        if (!_options.IsConfigured || !_auth.IsAuthenticated) return;
+        if (!_options.IsConfigured || !_auth.IsAuthenticated || !ProFeatureGate.HasAccess(_auth.CurrentTier, ProFeature.CloudSync)) return;
 
         _debounceCts?.Cancel();
         _debounceCts?.Dispose();
@@ -162,6 +164,8 @@ public sealed class SupabasePersonalSyncService : IPersonalSyncService, IDisposa
             return new SyncResult(false, 0, 0, "Cloud sync is not configured.");
         if (!_auth.IsAuthenticated || _auth.CurrentSession is null)
             return new SyncResult(false, 0, 0, "Sign in to sync your data.");
+        if (!ProFeatureGate.HasAccess(_auth.CurrentTier, ProFeature.CloudSync))
+            return new SyncResult(false, 0, 0, "Cross-device cloud sync is included with Velocal Pro.");
 
         await _syncLock.WaitAsync(ct);
         IsSyncing = true;

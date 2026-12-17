@@ -37,6 +37,7 @@ else
                 <nav class="ct-landing-nav-links" aria-label="Landing navigation">
                     <button type="button" class="ct-landing-nav-link" @onclick='() => ScrollToSectionAsync("screenshots")'>Screenshots</button>
                     <button type="button" class="ct-landing-nav-link" @onclick='() => ScrollToSectionAsync("features")'>Features</button>
+                    <button type="button" class="ct-landing-nav-link" @onclick='() => ScrollToSectionAsync("pricing")'>Pricing</button>
                     <button type="button" class="ct-landing-nav-link" @onclick='() => ScrollToSectionAsync("mobile-app")'>Mobile App</button>
                     <a class="ct-landing-nav-link" href="privacy.html">Privacy</a>
                 </nav>
@@ -509,6 +510,77 @@ else
             </div>
         </section>
 
+        <!-- Transparent Pricing Section (Free vs Velocal Pro) -->
+        <section id="pricing" class="ct-landing-section">
+            <div class="ct-landing-container">
+                <div class="ct-landing-section-head">
+                    <div class="ct-landing-kicker">Honest Pricing</div>
+                    <h2 class="ct-landing-h2">Private &amp; ad-free for everyone. Upgrade only if you want more.</h2>
+                    <p class="ct-landing-section-sub">
+                        Local tracking, barcode scanning, and full data exports stay free forever. Velocal Pro funds our servers and independent development.
+                    </p>
+                </div>
+
+                <div class="ct-landing-pricing-grid">
+                    <!-- Free Plan -->
+                    <div class="ct-landing-price-card">
+                        <div class="ct-landing-price-head">
+                            <span class="ct-landing-shot-tag">Free Forever</span>
+                            <h3>Velocal Free</h3>
+                            <div class="ct-landing-price-num">£0 <span>/ forever</span></div>
+                            <p class="ct-muted" style="margin:6px 0 0; font-size:0.86rem;">Everything you need for fast, private daily calorie tracking on your device.</p>
+                        </div>
+                        <ul class="ct-landing-price-list">
+                            <li>Zero ads &amp; never sells your data</li>
+                            <li>Fast local-first SQLite diary (works offline)</li>
+                            <li>Free camera barcode scanner &amp; food search</li>
+                            <li>Unlimited custom foods &amp; saved meals</li>
+                            <li>Light &amp; Dark mode + Accessibility tools</li>
+                            <li>14-day &amp; 30-day progress charts</li>
+                            <li>Full CSV &amp; SQLite backup exports anytime</li>
+                        </ul>
+                        <button type="button" class="ct-btn ct-btn-soft ct-landing-btn-lg" style="width:100%;" @onclick="ContinueAsGuestAsync">
+                            Start Free as Guest
+                        </button>
+                    </div>
+
+                    <!-- Pro Plan -->
+                    <div class="ct-landing-price-card ct-landing-price-card-pro">
+                        <div class="ct-landing-price-head">
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                                <span class="ct-pro-pill">VELOCAL PRO</span>
+                                <span class="ct-badge ct-badge-green">@ProFeatureGate.YearlySavingsLabel yearly</span>
+                            </div>
+                            <h3>Velocal Pro</h3>
+                            <div class="ct-landing-price-num">£2.99 <span>/ month</span></div>
+                            <p class="ct-muted" style="margin:6px 0 0; font-size:0.86rem;">Or <strong>@ProFeatureGate.YearlyPriceDisplay</strong> — cancel anytime.</p>
+                        </div>
+                        <ul class="ct-landing-price-list">
+                            <li><strong>Everything in Free</strong>, plus:</li>
+                            <li><strong>Cross-device Cloud Sync</strong> (phone, tablet &amp; web)</li>
+                            <li><strong>Adaptive Weekly Coaching</strong> (auto TDEE &amp; calorie targets)</li>
+                            <li><strong>Read-only Diary Sharing</strong> for coaches &amp; partners</li>
+                            <li><strong>Background Daily Push Reminders</strong></li>
+                            <li><strong>90-Day &amp; All-Time</strong> weight &amp; calorie analytics</li>
+                            <li><strong>All 8 color palettes</strong>, Seasonal Themes &amp; custom nav</li>
+                        </ul>
+                        @if (Auth.IsAuthenticated)
+                        {
+                            <button type="button" class="ct-btn ct-btn-primary ct-landing-btn-lg" style="width:100%;" @onclick="OpenAppAsync">
+                                Open My Account
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="ct-btn ct-btn-primary ct-landing-btn-lg" style="width:100%;" @onclick="FocusSignUpAsync">
+                                Create Account (Pro Launching Soon)
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- Final CTA Strip -->
         <section class="ct-landing-cta-section">
             <div class="ct-landing-container">
@@ -934,7 +1006,7 @@ else
 
     private async Task CompletePostSignInAndEnterAsync()
     {
-        if (Auth.CurrentSession is not null)
+        if (Auth.CurrentSession is not null && ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CloudSync))
         {
             var summary = await PersonalSync.InspectLocalDataForMergeAsync(Auth.CurrentSession.UserId);
             if (summary.NeedsMergePrompt)

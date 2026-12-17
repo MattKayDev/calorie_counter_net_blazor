@@ -1,0 +1,153 @@
+@inject IAuthService Auth
+@inject IPwaInstallService PwaInstall
+@inject NavigationManager Nav
+
+@if (IsOpen)
+{
+    var info = ProFeatureGate.GetInfo(Feature);
+    <div class="ct-modal-backdrop" @onclick="CloseAsync" role="dialog" aria-modal="true" aria-label="Velocal Pro">
+        <div class="ct-modal" @onclick:stopPropagation="true">
+            <div class="ct-modal-head">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <strong>Velocal Pro</strong>
+                    <span class="ct-pro-pill">PRO</span>
+                </div>
+                <button type="button" class="ct-icon-btn" aria-label="Close" @onclick="CloseAsync">
+                    <AppIcon Name="@AppIcons.Close" Size="18" />
+                </button>
+            </div>
+
+            <div class="ct-modal-body">
+                <div class="ct-pro-hero-box">
+                    <div style="font-weight:800; font-size:0.98rem; margin-bottom:4px;">@info.Title</div>
+                    <div style="font-size:0.84rem; opacity:0.92; line-height:1.45;">@info.ShortDescription</div>
+                </div>
+
+                <p class="ct-muted" style="font-size:0.83rem; line-height:1.48; margin:12px 0;">
+                    Velocal has <strong>zero ads</strong> and <strong>never sells your data</strong>. Local tracking, barcode scanning, and CSV/SQLite backups are free forever — Velocal Pro funds our servers and independent development.
+                </p>
+
+                <div class="ct-pro-list">
+                    <div class="ct-pro-list-item">
+                        <span class="ct-pro-dot"><AppIcon Name="@AppIcons.Cloud" Size="15" /></span>
+                        <div><strong>Cross-Device Cloud Sync</strong> — sync across phone, tablet, and web</div>
+                    </div>
+                    <div class="ct-pro-list-item">
+                        <span class="ct-pro-dot"><AppIcon Name="@AppIcons.Target" Size="15" /></span>
+                        <div><strong>Adaptive Weekly Coaching</strong> — automatic calorie targets from real trends</div>
+                    </div>
+                    <div class="ct-pro-list-item">
+                        <span class="ct-pro-dot"><AppIcon Name="@AppIcons.Share" Size="15" /></span>
+                        <div><strong>Read-Only Diary Sharing &amp; Reminders</strong> — share with a coach or partner</div>
+                    </div>
+                    <div class="ct-pro-list-item">
+                        <span class="ct-pro-dot"><AppIcon Name="@AppIcons.Palette" Size="15" /></span>
+                        <div><strong>Full History Charts &amp; Custom Themes</strong> — 90D/All-Time, 8 palettes &amp; seasonal themes</div>
+                    </div>
+                </div>
+
+                <div class="ct-pro-price-strip">
+                    <div class="ct-pro-price-option">
+                        <div class="ct-pro-price-amt">@ProFeatureGate.MonthlyPriceDisplay</div>
+                        <div class="ct-muted" style="font-size:0.74rem;">Cancel anytime</div>
+                    </div>
+                    <div class="ct-pro-price-option ct-pro-price-best">
+                        <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+                            <span class="ct-pro-price-amt">@ProFeatureGate.YearlyPriceDisplay</span>
+                            <span class="ct-badge ct-badge-green" style="font-size:0.68rem;">@ProFeatureGate.YearlySavingsLabel</span>
+                        </div>
+                        <div class="ct-muted" style="font-size:0.74rem;">Best value</div>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(_refreshMessage))
+                {
+                    <div class="ct-alert @(_refreshOk ? "ct-alert-success" : "ct-alert-info")" style="margin-bottom:10px;">
+                        @_refreshMessage
+                    </div>
+                }
+
+                <div class="ct-muted" style="font-size:0.78rem; text-align:center; margin-bottom:12px; line-height:1.4;">
+                    @(_isStandaloneOrNative
+                        ? "In-app subscriptions are launching soon. Already have Velocal Pro on your account? Tap Refresh Plan below."
+                        : "Self-serve subscriptions are launching soon. Already have Velocal Pro enabled on your account? Refresh your plan status below.")
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                    @if (Auth.IsAuthenticated)
+                    {
+                        <button type="button" class="ct-btn ct-btn-primary" style="width:100%;" disabled="@_refreshing" @onclick="RefreshPlanAsync">
+                            @(_refreshing ? "Checking account..." : "Refresh Plan Status")
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="ct-btn ct-btn-primary" style="width:100%;" @onclick="GoToAccountAsync">
+                            Sign In to Check Pro Access
+                        </button>
+                    }
+                    <button type="button" class="ct-btn ct-btn-outline" style="width:100%;" @onclick="CloseAsync">
+                        Continue with Free
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public ProFeature Feature { get; set; } = ProFeature.CloudSync;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnUnlocked { get; set; }
+
+    private bool _isStandaloneOrNative;
+    private bool _refreshing;
+    private string? _refreshMessage;
+    private bool _refreshOk;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            _refreshMessage = null;
+            _isStandaloneOrNative = await PwaInstall.IsStandaloneOrNativeAppAsync();
+        }
+    }
+
+    private async Task RefreshPlanAsync()
+    {
+        _refreshing = true;
+        _refreshMessage = null;
+        try
+        {
+            var res = await Auth.RefreshEntitlementAsync();
+            if (ProFeatureGate.IsPro(Auth.CurrentTier))
+            {
+                _refreshOk = true;
+                _refreshMessage = "Velocal Pro is active on your account!";
+                await OnUnlocked.InvokeAsync();
+                await OnClose.InvokeAsync();
+            }
+            else
+            {
+                _refreshOk = false;
+                _refreshMessage = res.Succeeded
+                    ? "Your account is currently on the Free plan."
+                    : res.Message;
+            }
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+    }
+
+    private async Task GoToAccountAsync()
+    {
+        await OnClose.InvokeAsync();
+        Nav.NavigateTo("app/settings?section=account");
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

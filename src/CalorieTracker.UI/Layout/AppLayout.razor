@@ -170,7 +170,7 @@ else
 
     private async Task RunPostAccessSetupAsync()
     {
-        if (Auth.IsAuthenticated && Connectivity.IsOnline)
+        if (Auth.IsAuthenticated && Connectivity.IsOnline && ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CloudSync))
         {
             var res = await PersonalSync.SyncNowAsync();
             if (res.PulledCount > 0)

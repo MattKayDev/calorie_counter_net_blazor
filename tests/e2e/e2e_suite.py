@@ -515,10 +515,15 @@ class SingleIterationRunner:
             self.record("Progress", "Realistic BMI (24.7) & no premature 'Use XXXX kcal' button", "24.7" in ptxt and "Healthy" in ptxt and use_btn_cnt == 0)
             self.scan_text_leaks(page, "Progress (after measurement)")
 
-            for lbl in ("14D", "30D", "90D", "All"):
+            for lbl in ("14D", "30D"):
                 page.locator(f"button:has-text('{lbl}')").first.click()
                 page.wait_for_timeout(120)
-            self.record("Progress", "Chart period toggles (14D/30D/90D/All)", True)
+            # 90D & All are Velocal Pro -> should open Velocal Pro modal cleanly for Guest
+            page.locator("button:has-text('90D')").first.click()
+            page.wait_for_timeout(250)
+            pro_modal_90 = "Velocal Pro" in page.inner_text("body")
+            self.close_any_modal(page)
+            self.record("Progress", "Chart period toggles (14D/30D free, 90D opens Velocal Pro modal)", pro_modal_90)
         except Exception as e:
             self.record("Progress", "Progress Page initial flow", False, str(e))
         finally:
@@ -553,7 +558,7 @@ class SingleIterationRunner:
             page.wait_for_timeout(500)
             self.scan_text_leaks(page, "Settings (root)")
 
-            # Appearance > Theme & Colors (Dark + Indigo)
+            # Appearance > Theme & Colors (Dark Mode is Free; Indigo accent is Velocal Pro)
             page.locator("button.ct-menu-row:has-text('Appearance')").first.click()
             page.wait_for_timeout(300)
             page.locator("button.ct-menu-row:has-text('Theme & Colors')").first.click()
@@ -561,10 +566,12 @@ class SingleIterationRunner:
             page.locator("button:has-text('Dark')").first.click()
             page.wait_for_timeout(200)
             page.locator("button:has-text('Indigo')").first.click()
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(250)
+            pro_modal_theme = "Velocal Pro" in page.inner_text("body")
+            self.close_any_modal(page)
             theme = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
             accent = page.evaluate("() => document.documentElement.getAttribute('data-accent')")
-            self.record("Settings", "Appearance > Dark Mode & Indigo accent", theme == "dark" and accent == "indigo")
+            self.record("Settings", "Appearance > Dark Mode (Free) & Indigo accent gated by Pro", theme == "dark" and accent == "royal-blue" and pro_modal_theme)
             self.click_settings_back(page)
 
             # Diary Layout: test Compact, Minimal, Standard LIVE on Diary (no overflow!)

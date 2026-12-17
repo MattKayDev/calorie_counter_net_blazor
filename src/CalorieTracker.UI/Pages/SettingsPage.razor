@@ -198,7 +198,13 @@
                 <div class="ct-menu-left">
                     <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Share" Size="20" /></div>
                     <div>
-                        <div class="ct-menu-title">Sharing</div>
+                        <div class="ct-menu-title" style="display:flex; align-items:center; gap:6px;">
+                            Sharing
+                            @if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.DiarySharing))
+                            {
+                                <span class="ct-pro-pill ct-pro-pill-xs">PRO</span>
+                            }
+                        </div>
                         <div class="ct-menu-sub">Share your diary (read-only) or view shared diaries</div>
                     </div>
                 </div>
@@ -209,7 +215,13 @@
                 <div class="ct-menu-left">
                     <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Calendar" Size="20" /></div>
                     <div>
-                        <div class="ct-menu-title">Daily Reminders</div>
+                        <div class="ct-menu-title" style="display:flex; align-items:center; gap:6px;">
+                            Daily Reminders
+                            @if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.PushReminders))
+                            {
+                                <span class="ct-pro-pill ct-pro-pill-xs">PRO</span>
+                            }
+                        </div>
                         <div class="ct-menu-sub">Logging reminder notifications (iOS 16.4+ PWA &amp; browsers)</div>
                     </div>
                 </div>
@@ -246,7 +258,13 @@
                 <div class="ct-menu-left">
                     <div class="ct-menu-icon"><AppIcon Name="@AppIcons.Settings" Size="20" /></div>
                     <div>
-                        <div class="ct-menu-title">Navigation &amp; Buttons</div>
+                        <div class="ct-menu-title" style="display:flex; align-items:center; gap:6px;">
+                            Navigation &amp; Buttons
+                            @if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CustomThemesAndLayout))
+                            {
+                                <span class="ct-pro-pill ct-pro-pill-xs">PRO</span>
+                            }
+                        </div>
                         <div class="ct-menu-sub">Button placement, title alignment, and bottom bar icons</div>
                     </div>
                 </div>
@@ -301,10 +319,17 @@
                 @foreach (var opt in _colorOptions)
                 {
                     var isColorActive = _profile.SeasonalThemeMode == SeasonalThemeMode.Off && _profile.ColorScheme == opt.Scheme;
+                    var isColorLocked = !ProFeatureGate.CanUseColorScheme(Auth.CurrentTier, opt.Scheme);
                     <button class="ct-swatch @(isColorActive ? "active" : "")"
                             @onclick="() => SetColorSchemeAsync(opt.Scheme)">
                         <span class="ct-swatch-dot" style="background:@opt.Hex;"></span>
-                        <span>@opt.Label</span>
+                        <span style="display:inline-flex; align-items:center; gap:4px;">
+                            @opt.Label
+                            @if (isColorLocked)
+                            {
+                                <span class="ct-pro-pill ct-pro-pill-xs">PRO</span>
+                            }
+                        </span>
                     </button>
                 }
             </div>
@@ -315,7 +340,13 @@
                 var resolvedSeasonal = SeasonalThemeResolver.Resolve(_profile.SeasonalThemeMode, _profile.ManualSeasonalTheme, DateOnly.FromDateTime(DateTime.Today));
             }
             <div class="ct-card-header" style="margin-bottom:6px;">
-                <h2 class="ct-card-title">Seasonal Themes</h2>
+                <h2 class="ct-card-title" style="display:flex; align-items:center; gap:6px;">
+                    Seasonal Themes
+                    @if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CustomThemesAndLayout))
+                    {
+                        <span class="ct-pro-pill ct-pro-pill-xs">PRO</span>
+                    }
+                </h2>
                 <span class="ct-badge @(resolvedSeasonal == SeasonalTheme.None ? "ct-badge-gray" : "ct-badge-green")">
                     @(resolvedSeasonal == SeasonalTheme.None ? "Off" : SeasonalThemeResolver.GetDisplayName(resolvedSeasonal))
                 </span>
@@ -1039,11 +1070,11 @@
                 <div class="ct-muted" style="margin-bottom:12px;">
                     @if (Auth.CurrentTier == AccountTier.Pro)
                     {
-                        <span>Your <strong>Pro Sync</strong> account includes unlimited cloud history backup alongside full local on-device storage.</span>
+                        <span>Your <strong>Velocal Pro</strong> account includes cross-device cloud sync, Adaptive Weekly Coaching, diary sharing, push reminders, full history charts, and all custom themes.</span>
                     }
                     else
                     {
-                        <span>Your <strong>Free Sync</strong> account backs up your setup and a rolling 14-day cloud history (your older local history on this device is never deleted).</span>
+                        <span>Your <strong>Free</strong> account keeps full private local tracking, free barcode scanning, and CSV/SQLite backups forever. Upgrade to <strong>Velocal Pro</strong> (@ProFeatureGate.MonthlyPriceDisplay or @ProFeatureGate.YearlyPriceDisplay) to unlock cross-device cloud sync and coaching.</span>
                     }
                 </div>
 
@@ -1073,11 +1104,20 @@
                 </div>
 
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                    <button class="ct-btn ct-btn-primary" disabled="@(PersonalSync.IsSyncing || _authBusy || !Connectivity.IsOnline)" @onclick="SyncNowAsync">
-                        <AppIcon Name="@AppIcons.Refresh" Size="16" /> @(PersonalSync.IsSyncing ? "Syncing..." : "Sync Now")
-                    </button>
+                    @if (ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CloudSync))
+                    {
+                        <button class="ct-btn ct-btn-primary" disabled="@(PersonalSync.IsSyncing || _authBusy || !Connectivity.IsOnline)" @onclick="SyncNowAsync">
+                            <AppIcon Name="@AppIcons.Refresh" Size="16" /> @(PersonalSync.IsSyncing ? "Syncing..." : "Sync Now")
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="ct-btn ct-btn-primary" @onclick="() => OpenProModal(ProFeature.CloudSync)">
+                            Unlock Cloud Sync (Pro)
+                        </button>
+                    }
                     <button class="ct-btn ct-btn-soft" disabled="@(_authBusy || PersonalSync.IsSyncing || !Connectivity.IsOnline)" @onclick="RefreshAccountAsync">
-                        @(_authBusy ? "Refreshing..." : "Refresh Tier")
+                        @(_authBusy ? "Refreshing..." : "Refresh Plan")
                     </button>
                     <button class="ct-btn ct-btn-outline" disabled="@(_authBusy || PersonalSync.IsSyncing)" @onclick="SignOutAsync">
                         Sign Out
@@ -1821,6 +1861,11 @@
     </div>
 }
 
+<ProUpgradeModal IsOpen="_proModalOpen"
+                 Feature="_proModalFeature"
+                 OnClose="() => _proModalOpen = false"
+                 OnUnlocked="ReloadAsync" />
+
 @code {
     private enum SettingsSection
     {
@@ -1848,6 +1893,8 @@
 
     private SettingsSection _section = SettingsSection.Menu;
     private bool _checkingUpdate;
+    private bool _proModalOpen;
+    private ProFeature _proModalFeature = ProFeature.CloudSync;
     private bool _updateAvailable;
     private string? _updateMessage;
     private bool _isSignUpMode;
@@ -2180,11 +2227,23 @@
         }
     }
 
+    private void OpenProModal(ProFeature feature)
+    {
+        _proModalFeature = feature;
+        _proModalOpen = true;
+    }
+
     private async Task CompletePostSignInSyncAsync(string successMessage)
     {
         if (Auth.CurrentSession is null)
         {
             _status = successMessage;
+            return;
+        }
+
+        if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CloudSync))
+        {
+            _status = $"{successMessage} Local tracking stays private on this device; upgrade to Velocal Pro for cross-device cloud sync.";
             return;
         }
 
@@ -2267,6 +2326,11 @@
 
     private async Task SyncNowAsync()
     {
+        if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CloudSync))
+        {
+            OpenProModal(ProFeature.CloudSync);
+            return;
+        }
         _authError = null;
         _authInfo = null;
         _status = null;
@@ -2312,6 +2376,11 @@
 
     private async Task CreateDiaryInviteAsync()
     {
+        if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.DiarySharing))
+        {
+            OpenProModal(ProFeature.DiarySharing);
+            return;
+        }
         _shareError = null;
         _status = null;
         _shareBusy = true;
@@ -2377,12 +2446,22 @@
 
     private async Task ToggleReminderEnabledAsync(bool enabled)
     {
+        if (enabled && !ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.PushReminders))
+        {
+            OpenProModal(ProFeature.PushReminders);
+            return;
+        }
         _reminderEnabled = enabled;
         await SaveReminderSettingsAsync();
     }
 
     private async Task SaveReminderSettingsAsync()
     {
+        if (_reminderEnabled && !ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.PushReminders))
+        {
+            OpenProModal(ProFeature.PushReminders);
+            return;
+        }
         _reminderError = null;
         _status = null;
         _reminderBusy = true;
@@ -2818,6 +2897,11 @@
 
     private async Task SetColorSchemeAsync(ColorScheme scheme)
     {
+        if (!ProFeatureGate.CanUseColorScheme(Auth.CurrentTier, scheme))
+        {
+            OpenProModal(ProFeature.CustomThemesAndLayout);
+            return;
+        }
         _profile.ColorScheme = scheme;
         _profile.SeasonalThemeMode = SeasonalThemeMode.Off;
         await ProfileRepo.SaveAsync(_profile);
@@ -2842,6 +2926,11 @@
 
     private async Task SetShowFoodsInBottomNavAsync(bool show)
     {
+        if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CustomThemesAndLayout))
+        {
+            OpenProModal(ProFeature.CustomThemesAndLayout);
+            return;
+        }
         if (show && !_profile.ShowFoodsInBottomNav && _profile.BottomNavItemCount >= 4)
             return;
 
@@ -2854,6 +2943,11 @@
 
     private async Task SetSettingsPlacementAsync(NavButtonPlacement placement)
     {
+        if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CustomThemesAndLayout))
+        {
+            OpenProModal(ProFeature.CustomThemesAndLayout);
+            return;
+        }
         if (_profile.SettingsButtonPlacement == placement) return;
         if (placement == NavButtonPlacement.TopLeft && _profile.CalendarButtonPlacement == NavButtonPlacement.TopLeft)
             return;
@@ -2869,6 +2963,11 @@
 
     private async Task SetCalendarPlacementAsync(NavButtonPlacement placement)
     {
+        if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CustomThemesAndLayout))
+        {
+            OpenProModal(ProFeature.CustomThemesAndLayout);
+            return;
+        }
         if (_profile.CalendarButtonPlacement == placement) return;
         if (placement == NavButtonPlacement.TopLeft && _profile.SettingsButtonPlacement == NavButtonPlacement.TopLeft)
             return;
@@ -2884,6 +2983,11 @@
 
     private async Task SetPageTitleAlignmentAsync(PageTitleAlignment alignment)
     {
+        if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CustomThemesAndLayout))
+        {
+            OpenProModal(ProFeature.CustomThemesAndLayout);
+            return;
+        }
         if (_profile.PageTitleAlignment == alignment) return;
         _profile.PageTitleAlignment = alignment;
         await ProfileRepo.SaveAsync(_profile);
@@ -2893,6 +2997,11 @@
 
     private async Task SetBottomNavIconSizeAsync(BottomNavIconSize size)
     {
+        if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CustomThemesAndLayout))
+        {
+            OpenProModal(ProFeature.CustomThemesAndLayout);
+            return;
+        }
         if (_profile.BottomNavIconSize == size) return;
         _profile.BottomNavIconSize = size;
         await ProfileRepo.SaveAsync(_profile);
@@ -2929,6 +3038,11 @@
 
     private async Task SetSeasonalThemeModeAsync(SeasonalThemeMode mode)
     {
+        if (mode != SeasonalThemeMode.Off && !ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CustomThemesAndLayout))
+        {
+            OpenProModal(ProFeature.CustomThemesAndLayout);
+            return;
+        }
         if (_profile.SeasonalThemeMode == mode) return;
         _profile.SeasonalThemeMode = mode;
         await ProfileRepo.SaveAsync(_profile);
@@ -2938,6 +3052,11 @@
 
     private async Task SetManualSeasonalThemeAsync(SeasonalTheme theme)
     {
+        if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.CustomThemesAndLayout))
+        {
+            OpenProModal(ProFeature.CustomThemesAndLayout);
+            return;
+        }
         _profile.SeasonalThemeMode = SeasonalThemeMode.Manual;
         _profile.ManualSeasonalTheme = theme;
         await ProfileRepo.SaveAsync(_profile);

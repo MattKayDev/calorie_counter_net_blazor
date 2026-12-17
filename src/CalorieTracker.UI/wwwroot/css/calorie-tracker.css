@@ -2529,3 +2529,166 @@ body:has(.ct-landing-root),
         align-items: flex-start;
     }
 }
+
+/* ============================================================
+   Velocal Pro Pills, Upgrade Modal & Pricing Grid
+   ============================================================ */
+.ct-pro-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+    color: #ffffff;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 1.3;
+    flex-shrink: 0;
+}
+
+.ct-pro-pill-xs {
+    padding: 1px 5px;
+    font-size: 0.58rem;
+    margin-left: 3px;
+}
+
+.ct-pro-hero-box {
+    background: linear-gradient(135deg, var(--ct-topbar-bg) 0%, #3730a3 100%);
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 14px 16px;
+}
+
+.ct-pro-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.ct-pro-list-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: var(--ct-text);
+}
+
+.ct-pro-dot {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--ct-green-light);
+    color: var(--ct-green);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.ct-pro-price-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.ct-pro-price-option {
+    border: 1.5px solid var(--ct-border);
+    background: var(--ct-surface-muted);
+    border-radius: 12px;
+    padding: 10px 8px;
+    text-align: center;
+}
+
+.ct-pro-price-best {
+    border-color: var(--ct-green);
+    background: var(--ct-green-light);
+}
+
+.ct-pro-price-amt {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: var(--ct-text);
+}
+
+.ct-landing-pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    max-width: 860px;
+    margin: 0 auto;
+    align-items: stretch;
+}
+
+.ct-landing-price-card {
+    background: var(--ct-surface);
+    border: 1px solid var(--ct-border);
+    border-radius: 22px;
+    padding: 28px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 20px;
+    box-shadow: var(--ct-shadow);
+}
+
+.ct-landing-price-card-pro {
+    border: 2px solid var(--ct-green);
+    box-shadow: 0 18px 42px rgba(37, 99, 235, 0.14);
+}
+
+.ct-landing-price-head h3 {
+    margin: 10px 0 4px;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--ct-text);
+}
+
+.ct-landing-price-num {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--ct-text);
+}
+
+.ct-landing-price-num span {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ct-text-muted);
+}
+
+.ct-landing-price-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 0.9rem;
+    color: var(--ct-text);
+}
+
+.ct-landing-price-list li {
+    position: relative;
+    padding-left: 22px;
+}
+
+.ct-landing-price-list li::before {
+    content: "✓";
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: var(--ct-green);
+    font-weight: 800;
+}
+
+@media (max-width: 720px) {
+    .ct-landing-pricing-grid {
+        grid-template-columns: 1fr;
+    }
+}

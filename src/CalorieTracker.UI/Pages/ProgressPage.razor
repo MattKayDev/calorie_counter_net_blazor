@@ -4,6 +4,7 @@
 @inject IUserProfileRepository ProfileRepo
 @inject IBodyMeasurementRepository BodyRepo
 @inject IFoodLogRepository LogRepo
+@inject IAuthService Auth
 @inject DiaryService Diary
 @inject AppLayoutState LayoutState
 @implements IDisposable
@@ -151,12 +152,97 @@
         }
     </div>
 
+    <!-- Adaptive Weekly Coaching Card (Velocal Pro) -->
+    <div class="ct-card">
+        <div class="ct-card-header">
+            <h2 class="ct-card-title">
+                <span style="color:var(--ct-green);"><AppIcon Name="@AppIcons.Progress" Size="18" /></span>
+                Adaptive Weekly Check-In
+                @if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.AdaptiveCoaching))
+                {
+                    <span class="ct-pro-pill">PRO</span>
+                }
+            </h2>
+            @if (ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.AdaptiveCoaching)
+                 && _coaching is { HasEnoughData: true, RecommendedDailyKcal: double coachRec }
+                 && Math.Abs(coachRec - _profile.DailyCalorieGoal) >= 25)
+            {
+                <button class="ct-btn ct-btn-soft ct-btn-sm" @onclick="() => ApplyRecommendedGoalAsync(coachRec)">
+                    Apply @coachRec.ToString("0") kcal
+                </button>
+            }
+        </div>
+
+        @if (!ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.AdaptiveCoaching))
+        {
+            <div class="ct-muted" style="font-size:0.84rem; line-height:1.45; margin-bottom:10px;">
+                Automatically calculates your real calorie expenditure from your logged weight trend and food intake, then suggests gentle weekly calorie target adjustments.
+            </div>
+            <button type="button" class="ct-btn ct-btn-soft ct-btn-sm" @onclick="() => OpenProModal(ProFeature.AdaptiveCoaching)">
+                Unlock with Velocal Pro
+            </button>
+        }
+        else if (_coaching is null || !_coaching.HasEnoughData)
+        {
+            <div class="ct-muted" style="font-size:0.84rem; line-height:1.45; margin-bottom:8px;">
+                @(_coaching?.Summary ?? "Log 7+ food days and 2+ weigh-ins over the past 21 days to unlock your first weekly check-in.")
+            </div>
+            @if (_coaching is not null)
+            {
+                <div style="display:flex; gap:8px; flex-wrap:wrap; font-size:0.76rem;">
+                    <span class="ct-badge ct-badge-gray">Food days: @_coaching.LoggedFoodDays / @_coaching.RequiredFoodDays</span>
+                    <span class="ct-badge ct-badge-gray">Weigh-ins: @_coaching.WeighInCount / @_coaching.RequiredWeighIns</span>
+                </div>
+            }
+        }
+        else
+        {
+            <div style="font-weight:700; font-size:0.92rem; margin-bottom:4px;">@_coaching.Headline</div>
+            <div class="ct-muted" style="font-size:0.82rem; line-height:1.45; margin-bottom:10px;">@_coaching.Summary</div>
+            <div class="ct-grid-3">
+                <div style="background:var(--ct-surface-muted); border-radius:10px; padding:8px; text-align:center;">
+                    <div class="ct-stat-lbl">Avg Intake</div>
+                    <div style="font-weight:800; font-size:0.94rem; margin-top:2px;">@(_coaching.AverageDailyIntakeKcal?.ToString("0") ?? "—")</div>
+                </div>
+                <div style="background:var(--ct-surface-muted); border-radius:10px; padding:8px; text-align:center;">
+                    <div class="ct-stat-lbl">Est. TDEE</div>
+                    <div style="font-weight:800; font-size:0.94rem; margin-top:2px;">@(_coaching.EstimatedAdaptiveTdeeKcal?.ToString("0") ?? "—")</div>
+                </div>
+                <div style="background:var(--ct-surface-muted); border-radius:10px; padding:8px; text-align:center;">
+                    <div class="ct-stat-lbl">Trend/wk</div>
+                    <div style="font-weight:800; font-size:0.94rem; margin-top:2px;">
+                        @if (_coaching.ObservedWeeklyChangeKg is double trend)
+                        {
+                            @($"{(trend >= 0 ? "+" : "")}{trend:0.00} kg")
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
     <!-- Timeframe Selector -->
     <div class="ct-tabs" style="grid-template-columns: repeat(4, 1fr);">
         <button type="button" class="ct-tab @(_rangeDays == 14 ? "active" : "")" @onclick="() => SetRangeAsync(14)">14D</button>
         <button type="button" class="ct-tab @(_rangeDays == 30 ? "active" : "")" @onclick="() => SetRangeAsync(30)">30D</button>
-        <button type="button" class="ct-tab @(_rangeDays == 90 ? "active" : "")" @onclick="() => SetRangeAsync(90)">90D</button>
-        <button type="button" class="ct-tab @(_rangeDays == 0 ? "active" : "")" @onclick="() => SetRangeAsync(0)">All</button>
+        <button type="button" class="ct-tab @(_rangeDays == 90 ? "active" : "")" @onclick="() => SetRangeAsync(90)">
+            90D
+            @if (!ProFeatureGate.CanUseAnalyticsPeriod(Auth.CurrentTier, 90))
+            {
+                <span class="ct-pro-pill ct-pro-pill-xs">PRO</span>
+            }
+        </button>
+        <button type="button" class="ct-tab @(_rangeDays == 0 ? "active" : "")" @onclick="() => SetRangeAsync(0)">
+            All
+            @if (!ProFeatureGate.CanUseAnalyticsPeriod(Auth.CurrentTier, 0))
+            {
+                <span class="ct-pro-pill ct-pro-pill-xs">PRO</span>
+            }
+        </button>
     </div>
 
     <!-- Weight Trend Line Chart -->
@@ -334,6 +420,11 @@
     </div>
 }
 
+<ProUpgradeModal IsOpen="_proModalOpen"
+                 Feature="_proModalFeature"
+                 OnClose="() => _proModalOpen = false"
+                 OnUnlocked="ReloadAsync" />
+
 @code {
     private sealed record CalorieBarPoint(string Label, double Calories, string Tooltip);
 
@@ -352,6 +443,9 @@
     private double? _actualAvgKcal;
     private GoalProjectionResult? _plannedProjection;
     private GoalProjectionResult? _actualProjection;
+    private AdaptiveCoachingResult? _coaching;
+    private bool _proModalOpen;
+    private ProFeature _proModalFeature = ProFeature.AdaptiveCoaching;
     private string? _notice;
     private string? _modalError;
 
@@ -367,14 +461,18 @@
     protected override async Task OnInitializedAsync()
     {
         LayoutState.Changed += HandleLayoutChanged;
+        Auth.AuthStateChanged += HandleAuthChanged;
+        await Auth.InitializeAsync();
         await ReloadAsync();
     }
 
     private void HandleLayoutChanged() => InvokeAsync(StateHasChanged);
+    private void HandleAuthChanged() => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); });
 
     public void Dispose()
     {
         LayoutState.Changed -= HandleLayoutChanged;
+        Auth.AuthStateChanged -= HandleAuthChanged;
     }
 
     private async Task ReloadAsync()
@@ -432,10 +530,30 @@
             _plannedProjection = null;
             _actualProjection = null;
         }
+        if (ProFeatureGate.HasAccess(Auth.CurrentTier, ProFeature.AdaptiveCoaching))
+        {
+            var allLogs = await LogRepo.GetAllForSyncAsync(null);
+            _coaching = AdaptiveCoachingCalculator.Evaluate(_profile, allLogs, _measurements, today);
+        }
+        else
+        {
+            _coaching = null;
+        }
+    }
+
+    private void OpenProModal(ProFeature feature)
+    {
+        _proModalFeature = feature;
+        _proModalOpen = true;
     }
 
     private async Task SetRangeAsync(int days)
     {
+        if (!ProFeatureGate.CanUseAnalyticsPeriod(Auth.CurrentTier, days))
+        {
+            OpenProModal(ProFeature.LongTermAnalytics);
+            return;
+        }
         if (_rangeDays == days) return;
         _rangeDays = days;
         await LoadRangeDataAsync(DateOnly.FromDateTime(DateTime.Today));

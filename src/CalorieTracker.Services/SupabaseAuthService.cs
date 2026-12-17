@@ -483,8 +483,8 @@ public sealed class SupabaseAuthService : IAuthService
 
     public static string FormatTierName(AccountTier tier) => tier switch
     {
-        AccountTier.Pro => "Pro Sync",
-        AccountTier.Free => "Free Sync",
+        AccountTier.Pro => "Velocal Pro",
+        AccountTier.Free => "Free",
         _ => "Guest (Local Only)"
     };
 

@@ -1377,21 +1377,18 @@ public class SqliteRepositoryAndLookupTests
 
         Assert.True((await auth.SignInAsync("sync@example.com", "secret123")).Succeeded);
 
-        // 1. Free tier sync: pulls newer profile & remote entry, pushes only recent (<=14d) local entry, preserves 30-day-old local entry!
+        // 1. Free tier: Cloud Sync is gated by Velocal Pro, and all local data remains completely intact!
         var freeSync = await sync.SyncNowAsync();
-        Assert.True(freeSync.Succeeded);
-        Assert.Equal(2350, (await profileRepo.GetOrCreateAsync()).DailyCalorieGoal);
-        Assert.Contains(await logRepo.GetByDateAsync(today), e => e.Id == remoteEntryId && e.NameSnapshot == "Remote Espresso");
-        Assert.Single(pushedFoodLogBodies);
-        Assert.Contains("Recent Breakfast", pushedFoodLogBodies[0]);
-        Assert.DoesNotContain("Old Historical Lunch", pushedFoodLogBodies[0]);
+        Assert.False(freeSync.Succeeded);
+        Assert.Contains("Velocal Pro", freeSync.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(pushedFoodLogBodies);
 
-        // Crucial "free local forever" check: 30-day-old entry is still intact locally!
+        // Crucial "free local forever" check: both recent and 30-day-old entries remain intact locally!
         var oldLocal = await logRepo.GetByDateAsync(oldDate);
         Assert.Single(oldLocal);
         Assert.Equal("Old Historical Lunch", oldLocal[0].NameSnapshot);
 
-        // 2. Upgrade to Pro -> RefreshEntitlement + SyncNow backfills the 30-day-old local entry to cloud!
+        // 2. Upgrade to Pro -> RefreshEntitlement + SyncNow pulls remote data and pushes full local history!
         currentTier = "pro";
         await auth.RefreshEntitlementAsync();
         Assert.Equal(AccountTier.Pro, auth.CurrentTier);
@@ -1399,7 +1396,10 @@ public class SqliteRepositoryAndLookupTests
         pushedFoodLogBodies.Clear();
         var proSync = await sync.SyncNowAsync();
         Assert.True(proSync.Succeeded);
+        Assert.Equal(2350, (await profileRepo.GetOrCreateAsync()).DailyCalorieGoal);
+        Assert.Contains(await logRepo.GetByDateAsync(today), e => e.Id == remoteEntryId && e.NameSnapshot == "Remote Espresso");
         Assert.Single(pushedFoodLogBodies);
+        Assert.Contains("Recent Breakfast", pushedFoodLogBodies[0]);
         Assert.Contains("Old Historical Lunch", pushedFoodLogBodies[0]);
     }
 
@@ -1450,7 +1450,7 @@ public class SqliteRepositoryAndLookupTests
             {
                 return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
-                    Content = new StringContent("""[{ "tier": "free", "valid_until": null }]""", System.Text.Encoding.UTF8, "application/json")
+                    Content = new StringContent("""[{ "tier": "pro", "valid_until": null }]""", System.Text.Encoding.UTF8, "application/json")
                 };
             }
 
@@ -1693,7 +1693,7 @@ public class SqliteRepositoryAndLookupTests
             {
                 return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
-                    Content = new StringContent("""[{ "tier": "free", "valid_until": null }]""", System.Text.Encoding.UTF8, "application/json")
+                    Content = new StringContent("""[{ "tier": "pro", "valid_until": null }]""", System.Text.Encoding.UTF8, "application/json")
                 };
             }
 
@@ -2077,5 +2077,80 @@ public class SqliteRepositoryAndLookupTests
         // Logging 0.5 servings (175ml) yields exactly 25 kcal
         var loggedHalfServing = food.NutrientsForGrams(175.0);
         Assert.Equal(25.0, loggedHalfServing.CaloriesKcal, precision: 2);
+    }
+
+    [Fact]
+    public void ProFeatureGate_SeparatesFreeAndProFeaturesCleanly()
+    {
+        // Guest & Free users are blocked from Pro features
+        foreach (var feature in Enum.GetValues<ProFeature>())
+        {
+            Assert.False(ProFeatureGate.HasAccess(AccountTier.Guest, feature));
+            Assert.False(ProFeatureGate.HasAccess(AccountTier.Free, feature));
+            Assert.True(ProFeatureGate.HasAccess(AccountTier.Pro, feature));
+        }
+
+        // 14D and 30D analytics are Free; 90D and All-Time (0) require Pro
+        Assert.True(ProFeatureGate.CanUseAnalyticsPeriod(AccountTier.Guest, 14));
+        Assert.True(ProFeatureGate.CanUseAnalyticsPeriod(AccountTier.Free, 30));
+        Assert.False(ProFeatureGate.CanUseAnalyticsPeriod(AccountTier.Free, 90));
+        Assert.False(ProFeatureGate.CanUseAnalyticsPeriod(AccountTier.Free, 0));
+        Assert.True(ProFeatureGate.CanUseAnalyticsPeriod(AccountTier.Pro, 90));
+        Assert.True(ProFeatureGate.CanUseAnalyticsPeriod(AccountTier.Pro, 0));
+
+        // Royal Blue is Free; other 7 palettes require Pro
+        Assert.True(ProFeatureGate.CanUseColorScheme(AccountTier.Guest, ColorScheme.RoyalBlue));
+        Assert.False(ProFeatureGate.CanUseColorScheme(AccountTier.Free, ColorScheme.Indigo));
+        Assert.True(ProFeatureGate.CanUseColorScheme(AccountTier.Pro, ColorScheme.Indigo));
+    }
+
+    [Fact]
+    public void AdaptiveCoachingCalculator_HandlesInsufficientData_AndComputesAdaptiveTarget()
+    {
+        var today = new DateOnly(2026, 12, 17);
+        var profile = new UserProfile
+        {
+            DailyCalorieGoal = 2000,
+            GoalWeightKg = 75.0,
+            WeeklyWeightChangeKg = 0.5 // wants -0.5 kg/wk
+        };
+
+        // Insufficient data: only 3 food days and 1 weigh-in
+        var fewLogs = Enumerable.Range(0, 3).Select(i => new FoodLogEntry
+        {
+            Date = today.AddDays(-i),
+            CaloriesKcal = 1950
+        }).ToList();
+        var oneWeighIn = new List<BodyMeasurement>
+        {
+            new() { Date = today, WeightKg = 80.0 }
+        };
+
+        var early = AdaptiveCoachingCalculator.Evaluate(profile, fewLogs, oneWeighIn, today);
+        Assert.False(early.HasEnoughData);
+        Assert.Equal(3, early.LoggedFoodDays);
+        Assert.Equal(1, early.WeighInCount);
+
+        // Full 14 days of 2000 kcal/day where user lost 1.0 kg/wk (faster than 0.5 kg/wk target!)
+        // True TDEE = 2000 - (-1.0 * 7700 / 7) = 3100 kcal/day -> target for -0.5 kg/wk = 2550 kcal/day
+        // Guardrail caps single check-in increase to +300 kcal => 2300 kcal/day
+        var twoWeeksLogs = Enumerable.Range(0, 14).Select(i => new FoodLogEntry
+        {
+            Date = today.AddDays(-i),
+            CaloriesKcal = 2000
+        }).ToList();
+        var fastLossWeighIns = new List<BodyMeasurement>
+        {
+            new() { Date = today.AddDays(-14), WeightKg = 82.0 },
+            new() { Date = today.AddDays(-7), WeightKg = 81.0 },
+            new() { Date = today, WeightKg = 80.0 }
+        };
+
+        var fastLoss = AdaptiveCoachingCalculator.Evaluate(profile, twoWeeksLogs, fastLossWeighIns, today);
+        Assert.True(fastLoss.HasEnoughData);
+        Assert.Equal(2000, fastLoss.AverageDailyIntakeKcal);
+        Assert.Equal(-1.0, fastLoss.ObservedWeeklyChangeKg);
+        Assert.Equal(3100, fastLoss.EstimatedAdaptiveTdeeKcal);
+        Assert.Equal(2300, fastLoss.RecommendedDailyKcal); // capped at +300 kcal/check-in
     }
 }
